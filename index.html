@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.14 · 路线A特色底盘与0亏格内圈置换)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.15 · 数值三色字体与全地皮辨识升级)</title>
 <style>
 :root {
   color-scheme: light;
@@ -27,8 +27,13 @@ html, body {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
 }
 .score-left { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.score-big { font-size: 27px; font-weight: 900; color: #0f172a; line-height: 1; transition: transform 0.16s, color 0.16s; display: inline-block; }
-.score-big.bump { transform: scale(1.26); color: #059669; }
+.score-big {
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI Black", "Arial Black", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 28px; font-weight: 900; color: #b45309; line-height: 1;
+  transition: transform 0.16s, color 0.16s; display: inline-block;
+}
+.score-big.bump { transform: scale(1.26); color: #d97706; }
 .score-sub { font-size: 12px; font-weight: 800; color: var(--muted); }
 .pill-pass { font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
 .pill-warn { font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
@@ -53,6 +58,38 @@ html, body {
 .hand-card .kw-plant, .conn-chip .kw-plant, .choice-dock-bar .kw-plant { color: #4ade80; }
 .hand-card .kw-town,  .conn-chip .kw-town,  .choice-dock-bar .kw-town  { color: #fb923c; }
 .lib-chip.active .kw-water, .lib-chip.active .kw-plant, .lib-chip.active .kw-town { color: #ffffff; }
+
+/* Scheme B (Balatro-inspired 3-Dimension Numeric Typography: Score vs Multiplier vs Trigger Count) */
+.num-pts {
+  display: inline-block;
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI Black", "Arial Black", monospace;
+  font-style: normal; font-weight: 900; font-variant-numeric: tabular-nums;
+  color: #b45309; background: rgba(245, 158, 11, 0.16);
+  padding: 0 4px; border-radius: 4px; letter-spacing: 0.2px; line-height: 1.25;
+}
+.hand-card .num-pts, .conn-chip .num-pts, .choice-dock-bar .num-pts, .discard-flyer .num-pts {
+  color: #fde047; background: rgba(250, 204, 21, 0.14);
+  font-size: 1.08em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.78);
+}
+.num-mult {
+  display: inline-block; background: #fe5f55; color: #ffffff;
+  font-family: "Impact", "Haettenschweiler", "Arial Black", sans-serif;
+  font-style: italic; font-weight: 900; font-size: 1.05em; line-height: 1.22;
+  padding: 0 6px; margin: 0 1px; border-radius: 4px; letter-spacing: 0.6px;
+  box-shadow: 0 2px 0 #991b1b; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.num-trig {
+  display: inline-block;
+  font-family: "Trebuchet MS", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-weight: 900; font-size: 0.96em; line-height: 1.26;
+  color: #7e22ce; background: rgba(168, 85, 247, 0.12);
+  border: 1px dashed rgba(147, 51, 234, 0.55); border-radius: 4px;
+  padding: 0 5px; margin: 0 1px;
+}
+.hand-card .num-trig, .conn-chip .num-trig, .choice-dock-bar .num-trig, .discard-flyer .num-trig {
+  color: #e9d5ff; background: rgba(168, 85, 247, 0.25);
+  border-color: rgba(216, 180, 254, 0.75);
+}
 
 .board-card {
   background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -197,16 +234,39 @@ html, body {
 }
 .fly-chip {
   position: fixed; z-index: 9990; pointer-events: none;
-  padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 900;
-  color: #fef08a; background: #0f172a; border: 2px solid #ffffff;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.35); transform: translate(-50%, -50%);
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI Black", "Arial Black", monospace;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 11px; border-radius: 9px; font-size: 15px; font-weight: 900;
+  color: #fde047; background: #0f172a; border: 2px solid #fbbf24;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.42); transform: translate(-50%, -50%);
   white-space: nowrap; transition: transform 0.12s;
 }
-.fly-chip.bonus-water { background: #0284c7; color: #fff; }
-.fly-chip.bonus-plant { background: #15803d; color: #fff; }
-.fly-chip.bonus-town  { background: #c2410c; color: #fff; }
-.fly-chip.bonus-high  { background: #ca8a04; color: #fff; }
-.fly-chip.pop { transform: translate(-50%, -50%) scale(1.28); }
+.fly-chip.bonus-water { background: #0c4a6e; color: #fde047; border-color: #38bdf8; }
+.fly-chip.bonus-plant { background: #14532d; color: #fde047; border-color: #4ade80; }
+.fly-chip.bonus-town  { background: #7c2d12; color: #fde047; border-color: #fb923c; }
+.fly-chip.bonus-high  { background: #78350f; color: #fef08a; border-color: #fde047; font-size: 16.5px; }
+.fly-chip.pop { transform: translate(-50%, -50%) scale(1.30); }
+@keyframes balTiltPop {
+  0%   { transform: translate(-50%, -50%) scale(0.32) rotate(-12deg); opacity: 0; }
+  50%  { transform: translate(-50%, -50%) scale(1.22) rotate(var(--tilt, -6deg)); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1.0) rotate(var(--tilt, -6deg)); opacity: 1; }
+}
+.fly-chip.retrig-pop {
+  z-index: 9992;
+  font-family: "Trebuchet MS", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  font-size: 13px; background: linear-gradient(135deg, #7e22ce, #a855f7);
+  color: #faf5ff; border: 2px solid #e9d5ff; border-radius: 7px;
+  box-shadow: 0 4px 0 #4c1d95, 0 6px 14px rgba(0,0,0,0.4);
+  animation: balTiltPop 0.28s cubic-bezier(.2,1.3,.4,1) forwards;
+}
+.fly-chip.xmult-pop {
+  z-index: 9993;
+  font-family: "Impact", "Haettenschweiler", "Arial Black", sans-serif;
+  font-style: italic; font-size: 20px; letter-spacing: 0.8px;
+  background: #fe5f55; color: #ffffff; border: 2.5px solid #ffffff; border-radius: 7px;
+  box-shadow: 0 4px 0 #991b1b, 0 0 18px rgba(254,95,85,0.8);
+  animation: balTiltPop 0.30s cubic-bezier(.2,1.35,.4,1) forwards;
+}
 
 .pile-drawer {
   display: none; margin-top: 8px; padding: 9px 10px; border-radius: 11px;
@@ -454,7 +514,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.14</span>
+      <span class="badge-ver">v0.15</span>
     </div>
   </div>
 
@@ -670,9 +730,9 @@ const TAG_META = {
 
 const LAND_DEFS = {
   plain:  { id: 'plain',  name: '普通空地',   tags: [],                 topHex: '#475569', desc: '普通空地' },
-  water:  { id: 'water',  name: '浅水洼地',   tags: ['water'],          topHex: '#0ea5e9', desc: '地块自带 🌊水（站在上面的建筑视为相邻有 1 个 🌊水）' },
-  plant:  { id: 'plant',  name: '绿荫草地',   tags: ['plant'],          topHex: '#16a34a', desc: '地块自带 🌿植被（站在上面的建筑视为相邻有 1 个 🌿植被）' },
-  marsh:  { id: 'marsh',  name: '湿地花坪',   tags: ['water', 'plant'], topHex: '#0d9488', desc: '地块同时自带 🌊水 与 🌿植被' },
+  water:  { id: 'water',  name: '浅水洼地',   tags: ['water'],          topHex: '#38bdf8', desc: '地块自带 🌊水（站在上面的建筑视为相邻有 1 个 🌊水）' },
+  plant:  { id: 'plant',  name: '绿荫草地',   tags: ['plant'],          topHex: '#22c55e', desc: '地块自带 🌿植被（站在上面的建筑视为相邻有 1 个 🌿植被）' },
+  marsh:  { id: 'marsh',  name: '湿地花坪',   tags: ['water', 'plant'], topHex: '#2dd4bf', desc: '地块同时自带 🌊水 与 🌿植被' },
   market: { id: 'market', name: '青石旺铺地', tags: [], echo: true,     topHex: '#ea580c', desc: '站在上面的建筑会触发 2 次' },
   high:   { id: 'high',   name: '石砌高台',   tags: [], mult2: true,    topHex: '#eab308', desc: '站在上面的建筑最终得分 ×2' }
 };
@@ -1665,7 +1725,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { pick_starter: '开局选底盘', prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.14)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.15)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -1846,12 +1906,26 @@ function initAssetsD3() {
   D3.mats.landMarket = new THREE.MeshStandardMaterial({ color: linCol(0xea580c), emissive: linCol(0x7c2d12), emissiveIntensity: 0.3, roughness: 0.48 });
   D3.mats.landHigh = new THREE.MeshStandardMaterial({ color: linCol(0xeab308), emissive: linCol(0x713f12), emissiveIntensity: 0.32, roughness: 0.36, metalness: 0.45 });
 
-  // True recessed water materials: dark deep basin bed + glossy animated ripple surface
+  // True recessed water materials: dark deep basin bed (for water buildings) vs bright clear turquoise shoal (for empty water/marsh lands!)
   D3.mats.pondBed = new THREE.MeshStandardMaterial({ color: linCol(0x04283b), roughness: 0.92 });
+  D3.mats.shoalBed = new THREE.MeshStandardMaterial({ color: linCol(0x189ab4), emissive: linCol(0x0891b2), emissiveIntensity: 0.36, roughness: 0.62 });
+  D3.mats.marshBed = new THREE.MeshStandardMaterial({ color: linCol(0x0f8a7e), emissive: linCol(0x0d9488), emissiveIntensity: 0.32, roughness: 0.66 });
   D3.mats.waterSurf = new THREE.MeshStandardMaterial({
     map: D3.waterTex, color: linCol(0xffffff), emissive: linCol(0x0369a1), emissiveIntensity: 0.28,
     roughness: 0.06, metalness: 0.14, transparent: true, opacity: 0.88
   });
+  D3.mats.shoalWaterSurf = new THREE.MeshStandardMaterial({
+    map: D3.waterTex, color: linCol(0xe0faff), emissive: linCol(0x22d3ee), emissiveIntensity: 0.34,
+    roughness: 0.08, metalness: 0.08, transparent: true, opacity: 0.62
+  });
+  D3.mats.shoalRim = new THREE.MeshStandardMaterial({ color: linCol(0xcbd5e1), roughness: 0.72 });
+  D3.mats.stepStone = new THREE.MeshStandardMaterial({ color: linCol(0xe2e8f0), roughness: 0.54 });
+  D3.mats.shoalInlay = new THREE.MeshStandardMaterial({ color: linCol(0x38bdf8), emissive: linCol(0x0284c7), emissiveIntensity: 0.45, roughness: 0.35 });
+  D3.mats.slotPad = new THREE.MeshStandardMaterial({ color: linCol(0x526277), roughness: 0.72 });
+  D3.mats.lawnPad = new THREE.MeshStandardMaterial({ color: linCol(0x4ade80), emissive: linCol(0x15803d), emissiveIntensity: 0.18, roughness: 0.62 });
+  D3.mats.plazaSlab = new THREE.MeshStandardMaterial({ color: linCol(0x7c2d12), roughness: 0.56 });
+  D3.mats.echoInlay = new THREE.MeshStandardMaterial({ color: linCol(0xd8b4fe), emissive: linCol(0x9333ea), emissiveIntensity: 0.62, roughness: 0.28 });
+  D3.mats.multInlay = new THREE.MeshStandardMaterial({ color: linCol(0xfe5f55), emissive: linCol(0xb91c1c), emissiveIntensity: 0.58, roughness: 0.28 });
   D3.mats.foamStrip = new THREE.MeshBasicMaterial({ color: linCol(0xbae6fd), transparent: true, opacity: 0.62 });
   D3.mats.koi = new THREE.MeshStandardMaterial({ color: linCol(0xf97316), emissive: linCol(0xc2410c), emissiveIntensity: 0.35, roughness: 0.3 });
   D3.mats.shoreStone = new THREE.MeshStandardMaterial({ color: linCol(0x8899ac), roughness: 0.76 });
@@ -1962,7 +2036,7 @@ function computeLiveWaterGrid3D() {
   return { grid, effLand };
 }
 
-function makeWorldUvWaterPlane3D(sw, sd, cellX, cellZ, scx, scz, surfY) {
+function makeWorldUvWaterPlane3D(sw, sd, cellX, cellZ, scx, scz, surfY, surfMat) {
   const geo = new THREE.PlaneGeometry(sw, sd, 1, 1);
   const pos = geo.attributes.position, uv = geo.attributes.uv;
   const tileSpan = STEP * 1.65;
@@ -1972,7 +2046,7 @@ function makeWorldUvWaterPlane3D(sw, sd, cellX, cellZ, scx, scz, surfY) {
     uv.setXY(i, wx / tileSpan, wz / tileSpan);
   }
   uv.needsUpdate = true;
-  const m = new THREE.Mesh(geo, D3.mats.waterSurf);
+  const m = new THREE.Mesh(geo, surfMat || D3.mats.waterSurf);
   m.rotation.x = -Math.PI / 2;
   m.position.set(scx, surfY, scz);
   m.receiveShadow = true;
@@ -1982,9 +2056,14 @@ function makeWorldUvWaterPlane3D(sw, sd, cellX, cellZ, scx, scz, surfY) {
 function buildConnectedWaterCell3D(r, c, cellX, cellZ, waterGrid) {
   const wInfo = waterGrid[r][c];
   const g = new THREE.Group();
-  const H = STEP * 0.5, OUT = 0.49, BANK = 0.105, IN = OUT - BANK;
-  const elev = wInfo.elev, botY = -0.07, rimTopY = 0.15 + elev, bedTopY = -0.03 + elev, surfY = 0.088 + elev;
-  const shoreMat = wInfo.mossy ? D3.mats.mossShore : D3.mats.shoreStone;
+  const isEmptyShoal = !wInfo.bldDefId;
+  const H = STEP * 0.5, OUT = 0.49, BANK = isEmptyShoal ? 0.075 : 0.105, IN = OUT - BANK;
+  const elev = wInfo.elev, botY = -0.07, surfY = 0.088 + elev;
+  const rimTopY = (isEmptyShoal ? 0.112 : 0.15) + elev;
+  const bedTopY = (isEmptyShoal ? 0.028 : -0.03) + elev;
+  const shoreMat = wInfo.mossy ? D3.mats.mossShore : (isEmptyShoal ? D3.mats.shoalRim : D3.mats.shoreStone);
+  const bedMat = isEmptyShoal ? (wInfo.lid === 'marsh' ? D3.mats.marshBed : D3.mats.shoalBed) : D3.mats.pondBed;
+  const surfMat = isEmptyShoal ? D3.mats.shoalWaterSurf : D3.mats.waterSurf;
   const same = (nr, nc) => nr >= 0 && nr < GRID_N && nc >= 0 && nc < GRID_N && !!waterGrid[nr][nc] && Math.abs(waterGrid[nr][nc].elev - elev) < 0.01;
   const lowerW = (nr, nc) => elev > 0 && nr >= 0 && nr < GRID_N && nc >= 0 && nc < GRID_N && !!waterGrid[nr][nc] && waterGrid[nr][nc].elev < elev;
 
@@ -1996,17 +2075,17 @@ function buildConnectedWaterCell3D(r, c, cellX, cellZ, waterGrid) {
     highSkirt.position.y = 0.005; highSkirt.receiveShadow = true; g.add(highSkirt);
   }
 
-  // 1. Sunken Pond Bed extending flush (+/-0.54) on connected sides
+  // 1. Sunken Pond / Bright Shallow Shoal Bed extending flush (+/-0.54) on connected sides
   const bx0 = cW ? -H : -OUT + 0.02, bx1 = cE ? H : OUT - 0.02;
   const bz0 = cN ? -H : -OUT + 0.02, bz1 = cS ? H : OUT - 0.02;
-  const bed = new THREE.Mesh(new THREE.BoxGeometry(bx1 - bx0, bedTopY - botY, bz1 - bz0), D3.mats.pondBed);
+  const bed = new THREE.Mesh(new THREE.BoxGeometry(bx1 - bx0, bedTopY - botY, bz1 - bz0), bedMat);
   bed.position.set((bx0 + bx1) * 0.5, (bedTopY + botY) * 0.5, (bz0 + bz1) * 0.5);
   bed.receiveShadow = true; g.add(bed);
 
   // 2. Continuous World-UV Animated Water Surface (zero gap, zero overlap on connected edges)
   const sx0 = cW ? -H : -(IN + 0.02), sx1 = cE ? H : +(IN + 0.02);
   const sz0 = cN ? -H : -(IN + 0.02), sz1 = cS ? H : +(IN + 0.02);
-  g.add(makeWorldUvWaterPlane3D(sx1 - sx0, sz1 - sz0, cellX, cellZ, (sx0 + sx1) * 0.5, (sz0 + sz1) * 0.5, surfY));
+  g.add(makeWorldUvWaterPlane3D(sx1 - sx0, sz1 - sz0, cellX, cellZ, (sx0 + sx1) * 0.5, (sz0 + sz1) * 0.5, surfY, surfMat));
 
   // 3. Perimeter Shore Walls ONLY on non-connected sides + Shoreline Foam Trim
   const wallH = rimTopY - botY, wallY = (rimTopY + botY) * 0.5, midWall = OUT - BANK * 0.5;
@@ -2024,36 +2103,57 @@ function buildConnectedWaterCell3D(r, c, cellX, cellZ, waterGrid) {
   if (!cW) { const z0 = cN ? -H : -IN, z1 = cS ? H : +IN; addWall(BANK, z1 - z0, -midWall, (z0 + z1) * 0.5); addFoam(0.04, Math.max(0.1, z1 - z0 - 0.02), -(IN - 0.016), (z0 + z1) * 0.5); }
   if (!cE) { const z0 = cN ? -H : -IN, z1 = cS ? H : +IN; addWall(BANK, z1 - z0, +midWall, (z0 + z1) * 0.5); addFoam(0.04, Math.max(0.1, z1 - z0 - 0.02), +(IN - 0.016), (z0 + z1) * 0.5); }
 
-  // 4. Concave L/T-Junction Corner Plugs + Decorative Corner Shore Stones
+  // 4. Concave L/T-Junction Corner Plugs + Decorative Corner Shore Stones (rocks ONLY on occupied deep water buildings!)
   const plugW = H - IN, plugOff = (H + IN) * 0.5;
   for (const [cond, sx, sz] of [[cN && cW && !cNW, -1, -1], [cN && cE && !cNE, 1, -1], [cS && cW && !cSW, -1, 1], [cS && cE && !cSE, 1, 1]]) {
     if (cond) addWall(plugW, plugW, sx * plugOff, sz * plugOff);
   }
-  for (const [isCorner, sx, sz, rad] of [[!cN && !cW, -0.40, -0.40, 0.10], [!cN && !cE, 0.40, -0.40, 0.085], [!cS && !cW, -0.40, 0.40, 0.085], [!cS && !cE, 0.40, 0.40, 0.105]]) {
-    if (isCorner) {
-      const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), D3.mats.shoreStone);
-      rk.scale.y = 0.62; rk.position.set(sx, rimTopY + 0.02, sz); g.add(rk);
+  if (!isEmptyShoal) {
+    for (const [isCorner, sx, sz, rad] of [[!cN && !cW, -0.40, -0.40, 0.10], [!cN && !cE, 0.40, -0.40, 0.085], [!cS && !cW, -0.40, 0.40, 0.085], [!cS && !cE, 0.40, 0.40, 0.105]]) {
+      if (isCorner) {
+        const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), D3.mats.shoreStone);
+        rk.scale.y = 0.62; rk.position.set(sx, rimTopY + 0.02, sz); g.add(rk);
+      }
+    }
+    // Subtle cyan/jade curb marker when a water building sits on top of special water/marsh terrain
+    if (wInfo.lid === 'water' || wInfo.lid === 'marsh') {
+      const ringMat = wInfo.lid === 'marsh' ? D3.mats.lawnPad : D3.mats.shoalInlay;
+      for (const [sx, sz] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) {
+        const mk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.11), ringMat);
+        mk.position.set(sx, rimTopY + 0.014, sz); g.add(mk);
+      }
     }
   }
 
-  // 5. Waterfall lip if high terrace pond spills down to adjacent normal pond + Land/Pier details
+  // 5. Waterfall lip + Unoccupied Shallow Ford Stepping Stones (浅水洼地) & Boardwalk Planks (湿地花坪)
   for (const [cond, wx, wz, rotY] of [[lowerW(r-1,c),0,-OUT-0.01,Math.PI],[lowerW(r+1,c),0,OUT+0.01,0],[lowerW(r,c-1),-OUT-0.01,0,-Math.PI/2],[lowerW(r,c+1),OUT+0.01,0,Math.PI/2]]) {
     if (cond) {
-      const wf = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.16), D3.mats.waterSurf);
+      const wf = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.16), surfMat);
       wf.position.set(wx, surfY - 0.04, wz); wf.rotation.y = rotY; g.add(wf);
     }
   }
-  if (!wInfo.bldDefId && wInfo.lid === 'marsh') {
-    for (const [tx, tz, lr] of [[-0.20, -0.16, 0.13], [0.19, 0.18, 0.12]]) {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.025, 10), D3.mats.leaf);
-      pad.position.set(tx, surfY + 0.015, tz); g.add(pad);
+  if (isEmptyShoal && wInfo.lid === 'water') {
+    // 3 flat stepping stones (踏脚汀步石) signaling "shallow empty ford — place buildings right here!"
+    for (const [tx, tz, rx, rz] of [[-0.19, -0.14, 0.13, 0.10], [0.01, 0.01, 0.16, 0.13], [0.21, 0.15, 0.12, 0.10]]) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(rx, rx * 1.08, 0.032, 8), D3.mats.stepStone);
+      st.scale.set(1, 1, rz / rx);
+      st.position.set(tx, surfY + 0.012, tz);
+      st.receiveShadow = true; g.add(st);
     }
-    const fl = new THREE.Mesh(new THREE.SphereGeometry(0.065, 7, 6), D3.mats.pink);
-    fl.position.set(0.19, surfY + 0.065, 0.18); g.add(fl);
+  } else if (isEmptyShoal && wInfo.lid === 'marsh') {
+    // Flat 3-plank cedar boardwalk pad (湿地踏脚木栈板) + tiny outer corner clovers (distinct from vertical 荷塘!)
+    for (const pz of [-0.15, 0, 0.15]) {
+      const plk = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.026, 0.105), D3.mats.wood);
+      plk.position.set(0, surfY + 0.013, pz); plk.receiveShadow = true; g.add(plk);
+    }
+    for (const [cx0, cz0] of [[-0.33, -0.31], [0.33, 0.31]]) {
+      const tf = new THREE.Mesh(new THREE.SphereGeometry(0.068, 7, 6), D3.mats.leaf);
+      tf.scale.y = 0.55; tf.position.set(cx0, rimTopY + 0.01, cz0); g.add(tf);
+    }
   }
   if (wInfo.needsDryPier) {
     const pier = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.68), D3.mats.stone);
-    pier.position.y = rimTopY - 0.06; pier.receiveShadow = true; pier.castShadow = true; g.add(pier);
+    pier.position.y = rimTopY - 0.04; pier.receiveShadow = true; pier.castShadow = true; g.add(pier);
   }
   return g;
 }
@@ -2116,19 +2216,40 @@ function buildBldMesh3D(defId, rot, uid, isGhost, stateFlags) {
       pond.position.y = 0.02; root.add(pond);
     }
     const baseY = standalone ? 0.16 : 0.090;
-    const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.10, 0), D3.mats.shoreStone);
-    st.scale.y = 0.58; st.position.set(-0.19, baseY + 0.01, -0.17); root.add(st);
+    // Sculpted 3-peak Taihu limestone rockery (太湖石假山叠石) giving 水潭 unmistakable vertical silhouette!
+    const rg = new THREE.Group();
+    rg.position.set(-0.17, baseY, -0.14);
+    for (const [rx, ry, rz, rad, sy] of [[0, 0.15, 0, 0.15, 1.55], [0.12, 0.08, -0.05, 0.11, 1.15], [-0.10, 0.06, 0.09, 0.095, 0.95]]) {
+      const crag = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), D3.mats.stone);
+      crag.scale.set(0.92, sy, 0.88);
+      crag.position.set(rx, ry, rz);
+      crag.castShadow = !isGhost; rg.add(crag);
+    }
+    root.add(rg);
+    // Waterside miniature stone pond lantern (池畔小石灯)
+    const lg = new THREE.Group();
+    lg.position.set(0.22, baseY, -0.20);
+    const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.052, 0.16, 6), D3.mats.shoreStone);
+    lPost.position.y = 0.08;
+    const lLight = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.085, 0.088), D3.mats.winLit);
+    lLight.position.y = 0.19;
+    const lCap = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.085, 6), D3.mats.roof);
+    lCap.position.y = 0.27; lCap.castShadow = !isGhost;
+    lg.add(lPost, lLight, lCap); root.add(lg);
+    // 1.6x larger vivid orange-and-white swimming koi pair
     const kg = new THREE.Group();
-    kg.position.set(0.03, baseY - 0.002, 0.03);
-    for (const [ang, rad, dir] of [[0, 0.18, 1], [Math.PI * 1.05, 0.15, 1]]) {
+    kg.position.set(0.07, baseY + 0.006, 0.09);
+    for (const [ang, rad, dir] of [[0, 0.17, 1], [Math.PI * 1.08, 0.14, 1]]) {
       const fish = new THREE.Group();
       fish.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
       fish.rotation.y = -ang + (dir > 0 ? 0 : Math.PI);
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), D3.mats.koi);
-      body.scale.set(0.65, 0.45, 1.65);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.07, 4), D3.mats.wall);
-      tail.rotation.x = Math.PI / 2; tail.position.z = -0.085;
-      fish.add(body, tail); kg.add(fish);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.072, 9, 7), D3.mats.koi);
+      body.scale.set(0.64, 0.46, 1.68);
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.025, 0.09), D3.mats.wall);
+      crest.position.set(0, 0.024, 0.01);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.054, 0.10, 4), D3.mats.wall);
+      tail.rotation.x = Math.PI / 2; tail.position.z = -0.125;
+      fish.add(body, crest, tail); kg.add(fish);
     }
     root.add(kg);
     if (!isGhost) D3.swimmers.push({ grp: kg, phase: (uid || 1) * 1.37 });
@@ -2210,12 +2331,32 @@ function buildBldMesh3D(defId, rot, uid, isGhost, stateFlags) {
       pond.position.y = 0.02; root.add(pond);
     }
     const wy = standalone ? 0.17 : 0.102;
-    for (const [lx, lz, lr] of [[-0.17,-0.14,0.155],[0.18,0.13,0.145],[-0.11,0.18,0.125]]) {
+    // Floating lily pads + tall elevated umbrella lotus leaves + blooming lotus crown + cattail reeds
+    for (const [lx, lz, lr] of [[-0.20, -0.15, 0.16], [0.19, 0.16, 0.15]]) {
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.026, 12), D3.mats.leaf);
       pad.position.set(lx, wy, lz); root.add(pad);
     }
-    const bud = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.20, 7), D3.mats.pink);
-    bud.position.set(0.03, wy + 0.10, -0.02); root.add(bud);
+    for (const [sx, sz, sh, lr] of [[-0.14, 0.14, 0.22, 0.155], [0.16, -0.13, 0.17, 0.135]]) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, sh, 6), D3.mats.landPlant);
+      stem.position.set(sx, wy + sh * 0.5, sz);
+      const umb = new THREE.Mesh(new THREE.ConeGeometry(lr, 0.055, 10), D3.mats.leaf);
+      umb.position.set(sx, wy + sh, sz); umb.castShadow = !isGhost;
+      root.add(stem, umb);
+    }
+    const fStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.29, 6), D3.mats.landPlant);
+    fStem.position.set(0.01, wy + 0.145, -0.01);
+    const bloomOuter = new THREE.Mesh(new THREE.SphereGeometry(0.135, 9, 7), D3.mats.pink);
+    bloomOuter.scale.y = 0.72; bloomOuter.position.set(0.01, wy + 0.29, -0.01); bloomOuter.castShadow = !isGhost;
+    const stamen = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), D3.mats.gold);
+    stamen.position.set(0.01, wy + 0.34, -0.01);
+    root.add(fStem, bloomOuter, stamen);
+    for (const [rx, rz, rh] of [[-0.24, -0.20, 0.36], [-0.18, -0.25, 0.30]]) {
+      const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, rh, 5), D3.mats.landPlant);
+      reed.position.set(rx, wy + rh * 0.5, rz);
+      const head = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.09, 6), D3.mats.trunk);
+      head.position.set(rx, wy + rh - 0.03, rz);
+      root.add(reed, head);
+    }
   }
   buildTier3Bld3D(defId, root, cx, cz, yaw, isGhost, standalone);
   buildDir13Bld3D(defId, root, yaw, isGhost, standalone);
@@ -2479,16 +2620,8 @@ function buildLandTile3D(lid, isPlacingLand, touchesUnlocked) {
     return m;
   }
   if (lid === 'water' || lid === 'marsh') {
-    const basin = makeRecessedWaterBasin(0.98, 0.98, 0.14, 0.09, lid === 'marsh' ? D3.mats.mossShore : D3.mats.shoreStone, false, false);
-    basin.position.y = -0.03;
-    if (lid === 'marsh') {
-      for (const [tx, tz] of [[-0.22,-0.18],[0.20,0.20]]) {
-        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 10), D3.mats.leaf);
-        pad.position.set(tx, 0.12, tz); basin.add(pad);
-      }
-      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.07, 7, 6), D3.mats.pink);
-      fl.position.set(0.20, 0.18, 0.20); basin.add(fl);
-    }
+    const basin = makeRecessedWaterBasin(0.98, 0.98, 0.11, 0.075, lid === 'marsh' ? D3.mats.mossShore : D3.mats.shoalRim, false, false);
+    basin.position.y = -0.01;
     return basin;
   }
   const isHigh = lid === 'high';
@@ -2497,10 +2630,48 @@ function buildLandTile3D(lid, isPlacingLand, touchesUnlocked) {
   mesh.position.y = isHigh ? 0.08 : 0.02;
   mesh.receiveShadow = true; mesh.castShadow = true;
   mesh.add(new THREE.LineSegments(isHigh ? D3.geoms.highEdge : D3.geoms.tileEdge, lid === 'plain' ? D3.mats.edgeSubtle : D3.mats.edgeOk));
-  if (lid === 'plant') {
-    for (const [tx, tz] of [[-0.32,-0.32],[0.32,0.32]]) {
-      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.09, 7, 6), D3.mats.leaf);
-      tuft.position.set(tx, 0.11, tz); mesh.add(tuft);
+
+  if (lid === 'plain') {
+    // Subtle inner landing pad square so plain slots read clearly as empty buildable sockets
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.012, 0.72), D3.mats.slotPad);
+    pad.position.y = 0.092; pad.receiveShadow = true; mesh.add(pad);
+  } else if (lid === 'plant') {
+    // Flat clover lawn center pad + low corner hedge trims + tiny flat corner wildflowers (0 vertical tree confusion!)
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.014, 0.74), D3.mats.lawnPad);
+    pad.position.y = 0.093; pad.receiveShadow = true; mesh.add(pad);
+    for (const [tx, tz, fc] of [[-0.35, -0.35, true], [0.35, 0.35, true], [-0.35, 0.35, false], [0.35, -0.35, false]]) {
+      const tuft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.14), D3.mats.leaf);
+      tuft.position.set(tx, 0.105, tz); mesh.add(tuft);
+      if (fc) {
+        const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.02, 6), D3.mats.wall);
+        fl.position.set(tx * 0.84, 0.118, tz * 0.84); mesh.add(fl);
+      }
+    }
+  } else if (lid === 'market') {
+    // Paved courtyard slab inlaid with glowing electric-purple & gold twin "2x Echo" rings (青石旺铺地 · 触发2次)
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.016, 0.76), D3.mats.plazaSlab);
+    slab.position.y = 0.094; slab.receiveShadow = true; mesh.add(slab);
+    for (const ox of [-0.13, 0.13]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.095, 0.155, 16), D3.mats.echoInlay);
+      ring.rotation.x = -Math.PI / 2; ring.position.set(ox, 0.106, 0); mesh.add(ring);
+    }
+    for (const [cx0, cz0] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
+      const stud = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.024, 0.09), D3.mats.gold);
+      stud.position.set(cx0, 0.102, cz0); mesh.add(stud);
+    }
+  } else if (lid === 'high') {
+    // Two-tier stepped stone pedestal skirt + corner bollards + inlaid crimson "X2" cross emblem (石砌高台 · 得分×2)
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.11, 1.04), D3.mats.stone);
+    skirt.position.y = -0.09; skirt.receiveShadow = true; mesh.add(skirt);
+    const topSlab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.016, 0.76), D3.mats.wall);
+    topSlab.position.y = 0.154; topSlab.receiveShadow = true; mesh.add(topSlab);
+    for (const rotZ of [Math.PI / 4, -Math.PI / 4]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.018, 0.11), D3.mats.multInlay);
+      bar.rotation.y = rotZ; bar.position.y = 0.162; mesh.add(bar);
+    }
+    for (const [cx0, cz0] of [[-0.41, -0.41], [0.41, -0.41], [-0.41, 0.41], [0.41, 0.41]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.11), D3.mats.stone);
+      post.position.set(cx0, 0.168, cz0); mesh.add(post);
     }
   }
   return mesh;
@@ -2968,12 +3139,25 @@ function renderTagPills(tags) {
   return `<span class="tags-row">${tags.map(t => `<span class="t-pill ${TAG_META[t].cls}">${TAG_META[t].label}</span>`).join('')}</span>`;
 }
 
+const RICH_CARD_RE = /(🌊水|水地|🌿植被|植被|🏘️?街区|街区|累计触发满\s*\d+\s*次|额外触发\s*\d+\s*次|额外触发(?=\s*[（(])|触发\s*\d+\s*次|第\s*\d+\s*次触发|旺铺第\s*\d+\s*次|满额触发|[×]\s*\d+(?:\.\d+)?|[+-]\d+)/gu;
+
 function colorizeTagText(str) {
   if (!str) return '';
-  return String(str)
-    .replace(/(🌊水|水地)/g, '<span class="kw-water">$1</span>')
-    .replace(/(🌿植被|植被)/g, '<span class="kw-plant">$1</span>')
-    .replace(/(🏘️?街区|街区)/gu, '<span class="kw-town">$1</span>');
+  return String(str).replace(RICH_CARD_RE, (m, _g1, offset, full) => {
+    if (m === '🌊水' || m === '水地') return `<span class="kw-water">${m}</span>`;
+    if (m === '🌿植被' || m === '植被') return `<span class="kw-plant">${m}</span>`;
+    if (m.includes('街区')) return `<span class="kw-town">${m}</span>`;
+    if (m.startsWith('×')) {
+      const prev = offset > 0 ? full[offset - 1] : '';
+      const next = full[offset + m.length] || '';
+      // Keep footprint dimensions (2×2, 1×2, 4×4) & counts (×2 in card count badges) plain!
+      if (/[\d已持有]/.test(prev) || next === '次' || next === '格') return m;
+      return `<span class="num-mult">${m.replace(/\s+/g, '')}</span>`;
+    }
+    if (m.includes('次') || m.includes('触发')) return `<span class="num-trig">${m}</span>`;
+    if (m.startsWith('+') || m.startsWith('-')) return `<span class="num-pts">${m}</span>`;
+    return m;
+  });
 }
 
 function tryRotatePlacedBld(b) {
@@ -3180,11 +3364,26 @@ async function playSingleEvent3Beats(ev, idx, scale, runToken) {
     if (runToken !== settleRunId) return;
   }
 
-  // Beat 1: Unit flashes & pops its own basePts
-  flashUnit3D(ev.uid, ev.isBurst ? 0xd946ef : 0x38bdf8, ev.isBurst);
+  const uPos = getUnitScreenAnchor(ev.uid);
+  // Balatro-style Retrigger / Burst tilted electric-purple badge pop-up ("再来一次！")
+  if (ev.isEcho || ev.isBurst || ev.fromUid) {
+    const rtChip = document.createElement('div');
+    rtChip.className = 'fly-chip retrig-pop';
+    rtChip.style.setProperty('--tilt', (idx % 2 === 0 ? -6 : 6) + 'deg');
+    rtChip.textContent = ev.isEcho ? '再来一次！' : (ev.isBurst ? '满额触发！' : '再来一次！');
+    rtChip.style.left = uPos.x + 'px';
+    rtChip.style.top = (uPos.y - 26) + 'px';
+    document.body.appendChild(rtChip);
+    playToneD3(idx + 2, true);
+    await sleepMs(135 * scale);
+    setTimeout(() => rtChip.remove(), Math.max(180, 260 * scale));
+    if (runToken !== settleRunId) return;
+  }
+
+  // Beat 1: Unit flashes & pops its own basePts (Gold tabular heavy score font)
+  flashUnit3D(ev.uid, ev.isBurst ? 0xc084fc : 0xfacc15, ev.isBurst);
   playToneD3(idx, ev.isBurst);
   let cur = ev.basePts;
-  const uPos = getUnitScreenAnchor(ev.uid);
   const mainChip = document.createElement('div');
   mainChip.className = 'fly-chip';
   mainChip.textContent = `+${cur}`;
@@ -3233,12 +3432,22 @@ async function playSingleEvent3Beats(ev, idx, scale, runToken) {
 
   if (ev.mult2) {
     const b = G.placed.find(x => x.uid === ev.uid);
-    if (b) flashCell3D(b.r, b.c, 0xfacc15);
+    if (b) flashCell3D(b.r, b.c, 0xfe5f55);
+    if (typeof D3 !== 'undefined' && D3.cam) D3.cam.shake = Math.max(D3.cam.shake || 0, 0.085);
+    const mPos = getUnitScreenAnchor(ev.uid);
+    const xm = document.createElement('div');
+    xm.className = 'fly-chip xmult-pop';
+    xm.style.setProperty('--tilt', '-7deg');
+    xm.textContent = '×2';
+    xm.style.left = (mPos.x + 30) + 'px';
+    xm.style.top = (mPos.y - 22) + 'px';
+    document.body.appendChild(xm);
     cur *= 2;
     mainChip.className = 'fly-chip bonus-high pop';
-    mainChip.textContent = `×2 → +${cur}`;
-    playToneD3(idx + 4, true);
-    await sleepMs(160 * scale);
+    mainChip.textContent = `+${cur}`;
+    playToneD3(idx + 5, true);
+    await sleepMs(190 * scale);
+    xm.remove();
     mainChip.classList.remove('pop');
   }
 
@@ -3389,10 +3598,10 @@ function renderHUD() {
   const shown = G.phase === 'prep' ? G.simPreview.totalScore : G.liveScore;
   document.getElementById('scoreVal').textContent = shown;
   document.getElementById('targetVal').textContent = target;
-  document.getElementById('previewText').textContent =
+  document.getElementById('previewText').innerHTML =
     G.phase === 'prep'
-      ? `预计 ${G.simPreview.totalTriggers || 0} 次触发 · ${G.simPreview.totalScore} 分`
-      : `已结算 ${G.liveEvents.length} 次触发`;
+      ? `预计 <span class="num-trig">${G.simPreview.totalTriggers || 0} 次触发</span> · <span class="num-pts">${G.simPreview.totalScore} 分</span>`
+      : `已结算 <span class="num-trig">${G.liveEvents.length} 次触发</span>`;
 
   const passTag = document.getElementById('passTag');
   if (shown >= target) {
@@ -3723,7 +3932,7 @@ function updateConnBar(errMsg) {
     const fxHtml = info.fx.length
       ? info.fx.map(s => `<span class="conn-chip">${colorizeTagText(s)}</span>`).join('')
       : '<span style="color:#64748b">当前位置暂无邻格连接，得基础分</span>';
-    el.innerHTML = `<span>正在拖放 <b>${d.name}</b>（基础 +${info.basePts}）：${fxHtml}</span><span style="color:#065f46">单次结算 <b>+${info.singlePts}</b> 分</span>`;
+    el.innerHTML = `<span>正在拖放 <b>${d.name}</b>（基础 <span class="num-pts">+${info.basePts}</span>）：${fxHtml}</span><span>单次结算 <span class="num-pts">+${info.singlePts}</span> 分</span>`;
     return;
   }
 
@@ -3733,10 +3942,13 @@ function updateConnBar(errMsg) {
     if (ex) {
       const d = BLD_DEFS[ex.defId];
       const brk = computeItemizedPtsFor(ex.defId, ex.r, ex.c, ex.rot, false, ex.uid);
-      const bStr = brk.bonuses.length ? brk.bonuses.map(b => `<span class="kw-${b.tag}">${b.name}+${b.pts}</span>`).join('、') : '无邻格附加';
+      const bStr = brk.bonuses.length
+        ? brk.bonuses.map(b => `<span class="kw-${b.tag}">${b.name}</span><span class="num-pts">+${b.pts}</span>`).join('、')
+        : '无邻格附加';
+      const multStr = brk.mult2 ? ' <span class="num-mult">×2</span>' : '';
       const canTurn = d.arrows.length > 0 || d.cells.length > 1 || !!d.pocket;
       const actTip = canTurn ? '右键/R 原地转向 · 左键按住拖移' : '左键按住可直接拖移换位';
-      el.innerHTML = `<span><b>${d.name}</b> ${renderTagPills(d.tags)} 基础 +${brk.basePts}（${bStr} → 单次 +${brk.totalPts}）</span><span style="color:#ea580c">${actTip}</span>`;
+      el.innerHTML = `<span><b>${d.name}</b> ${renderTagPills(d.tags)} 基础 <span class="num-pts">+${brk.basePts}</span>（${bStr}${multStr} → 单次 <span class="num-pts">+${brk.totalPts}</span>）</span><span style="color:#ea580c">${actTip}</span>`;
       return;
     }
     const lid = G.land[r][c];
@@ -3754,17 +3966,17 @@ function updateConnBar(errMsg) {
 function renderChainLog() {
   const box = document.getElementById('chainLog');
   const list = G.phase === 'prep' ? G.simPreview.events : G.liveEvents;
-  document.getElementById('comboHint').textContent = `${list.length} 次触发 · 共 ${list.reduce((s, e) => s + e.pts, 0)} 分`;
+  document.getElementById('comboHint').innerHTML = `<span class="num-trig">${list.length} 次触发</span> · 共 <span class="num-pts">${list.reduce((s, e) => s + e.pts, 0)} 分</span>`;
   if (!list.length) {
-    box.innerHTML = '<div class="log-row"><span>拖放建筑即可预览总分，点「开始结算」观看逐格飞分</span><b>0 分</b></div>';
+    box.innerHTML = '<div class="log-row"><span>拖放建筑即可预览总分，点「开始结算」观看逐格飞分</span><span class="num-pts">0 分</span></div>';
     return;
   }
   box.innerHTML = list.map(e => {
     const bParts = (e.bonuses && e.bonuses.length)
-      ? `, 邻格 ${e.bonuses.map(b => `<span class="kw-${b.tag}">${b.name}+${b.pts}</span>`).join(' ')}`
+      ? `, 邻格 ${e.bonuses.map(b => `<span class="kw-${b.tag}">${b.name}</span><span class="num-pts">+${b.pts}</span>`).join(' ')}`
       : '';
-    const bTxt = (bParts || e.mult2) ? ` [基础+${e.basePts}${bParts}${e.mult2 ? ' ×2' : ''}]` : '';
-    return `<div class="log-row"><span>#${e.step} ${e.note}${bTxt}</span><b>+${e.pts}</b></div>`;
+    const bTxt = (bParts || e.mult2) ? ` [基础<span class="num-pts">+${e.basePts}</span>${bParts}${e.mult2 ? ' <span class="num-mult">×2</span>' : ''}]` : '';
+    return `<div class="log-row"><span>#${e.step} ${colorizeTagText(e.note)}${bTxt}</span><span class="num-pts">+${e.pts}</span></div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
 }
@@ -4025,7 +4237,7 @@ function renderDeckControlsAndCards(curTab, ctrlsEl, gridEl) {
         </div>
         <div class="lc-desc" style="margin-top:5px">${colorizeTagText(d.desc)}</div>
       </div>
-      <div class="lc-foot"><span>${footLeft}</span><span>${footRight}</span></div>
+      <div class="lc-foot"><span>${colorizeTagText(footLeft)}</span><span>${colorizeTagText(footRight)}</span></div>
     </div>`;
   }).join('');
 }
