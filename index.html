@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.10)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.11)</title>
 <style>
 :root {
   color-scheme: light;
@@ -44,6 +44,15 @@ html, body {
 .hand-card .tag-water { background: rgba(14,165,233,0.24); color: #7dd3fc; border-color: rgba(125,211,252,0.5); }
 .hand-card .tag-plant { background: rgba(34,197,94,0.24);  color: #86efac; border-color: rgba(134,239,172,0.5); }
 .hand-card .tag-town  { background: rgba(249,115,22,0.25); color: #fdba74; border-color: rgba(253,186,116,0.5); }
+
+/* Plan A: Colored bold Tag keywords (Water / Plant / Town) on both light & dark surfaces */
+.kw-water { color: #0284c7; font-weight: 900; }
+.kw-plant { color: #15803d; font-weight: 900; }
+.kw-town  { color: #c2410c; font-weight: 900; }
+.hand-card .kw-water, .conn-chip .kw-water, .choice-dock-bar .kw-water { color: #38bdf8; }
+.hand-card .kw-plant, .conn-chip .kw-plant, .choice-dock-bar .kw-plant { color: #4ade80; }
+.hand-card .kw-town,  .conn-chip .kw-town,  .choice-dock-bar .kw-town  { color: #fb923c; }
+.lib-chip.active .kw-water, .lib-chip.active .kw-plant, .lib-chip.active .kw-town { color: #ffffff; }
 
 .board-card {
   background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -390,7 +399,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.10</span>
+      <span class="badge-ver">v0.11</span>
     </div>
   </div>
 
@@ -1006,7 +1015,8 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
   const fx = [];
 
   for (const b of item.bonuses) {
-    fx.push(`${b.name} 附加 +${b.pts}`);
+    const tLbl = TAG_META[b.tag] ? `${TAG_META[b.tag].label} ` : '';
+    fx.push(`${tLbl}${b.name} +${b.pts}`);
   }
   if (item.mult2) fx.push('脚下石砌高台 ×2');
   if (item.echo) fx.push('脚下青石旺铺地 触发 2 次');
@@ -1014,16 +1024,17 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
   // Outgoing triggers from candidate -> neighbors
   if (def.pullNeighborTag) {
     const hits = nbs.filter(nb => bldHasTag(nb, def.pullNeighborTag)).map(nb => BLD_DEFS[nb.defId].name);
-    if (hits.length) fx.push(`使相邻 ${hits.join('、')} 额外触发 1 次`);
+    if (hits.length) fx.push(`使相邻 ${TAG_META[def.pullNeighborTag].label} ${hits.join('、')} 额外触发 1 次`);
   }
   if (def.pullFirstTag) {
     const hit = nbs.find(nb => bldHasTag(nb, def.pullFirstTag));
-    if (hit) fx.push(`使相邻 ${BLD_DEFS[hit.defId].name} 额外触发 1 次`);
+    if (hit) fx.push(`使相邻 ${TAG_META[def.pullFirstTag].label} ${BLD_DEFS[hit.defId].name} 额外触发 1 次`);
   }
   for (const ar of getBldWorldArrows(defId, r0, c0, rot)) {
     const tb = getPlacedAt(ar.toR, ar.toC, ignoreUid);
     if (tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter))) {
-      fx.push(`使指向的 ${BLD_DEFS[tb.defId].name} 额外触发 1 次`);
+      const tLbl = def.arrowTagFilter ? `${TAG_META[def.arrowTagFilter].label} ` : '';
+      fx.push(`使指向的 ${tLbl}${BLD_DEFS[tb.defId].name} 额外触发 1 次`);
     }
   }
 
@@ -1031,11 +1042,11 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
   for (const nb of nbs) {
     const nd = BLD_DEFS[nb.defId];
     if (def.tags.includes('water') && (nb.defId === 'pool' || nb.defId === 'lotus' || nb.defId === 'bridge')) {
-      fx.push(`给相邻 ${nd.name} +2`);
+      fx.push(`🌊水 给相邻 ${nd.name} +2`);
     }
-    if (def.tags.includes('water') && nb.defId === 'sapling') fx.push(`给相邻 小树 +3`);
-    if (def.tags.includes('water') && nb.defId === 'house') fx.push(`给相邻 民居 +3`);
-    if (def.tags.includes('plant') && nb.defId === 'house') fx.push(`给相邻 民居 +3`);
+    if (def.tags.includes('water') && nb.defId === 'sapling') fx.push(`🌊水 给相邻 小树 +3`);
+    if (def.tags.includes('water') && nb.defId === 'house') fx.push(`🌊水 给相邻 民居 +3`);
+    if (def.tags.includes('plant') && nb.defId === 'house') fx.push(`🌿植被 给相邻 民居 +3`);
     if (nd.pullNeighborTag && def.tags.includes(nd.pullNeighborTag)) fx.push(`会被 ${nd.name} 额外触发`);
     if (nd.chargeNeed && def.tags.some(t => nd.chargeTags.includes(t))) fx.push(`为 ${nd.name} 提供触发计数`);
   }
@@ -1249,7 +1260,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.10)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.11)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -2311,6 +2322,14 @@ function renderTagPills(tags) {
   return `<span class="tags-row">${tags.map(t => `<span class="t-pill ${TAG_META[t].cls}">${TAG_META[t].label}</span>`).join('')}</span>`;
 }
 
+function colorizeTagText(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/(🌊水|水地)/g, '<span class="kw-water">$1</span>')
+    .replace(/(🌿植被|植被)/g, '<span class="kw-plant">$1</span>')
+    .replace(/(🏘️?街区|街区)/gu, '<span class="kw-town">$1</span>');
+}
+
 function tryRotatePlacedBld(b) {
   if (!b) return false;
   for (let step = 1; step <= 3; step++) {
@@ -2735,7 +2754,7 @@ function renderHUD() {
     bar.className = 'owned-lands show';
     bar.innerHTML = owned.map(lid => {
       const ld = LAND_DEFS[lid];
-      return `<span class="ll-chip"><b>${ld.name}</b>${renderTagPills(ld.tags)}<span>${ld.desc}</span></span>`;
+      return `<span class="ll-chip"><b>${ld.name}</b>${renderTagPills(ld.tags)}<span>${colorizeTagText(ld.desc)}</span></span>`;
     }).join('');
   }
 }
@@ -2758,7 +2777,7 @@ function renderHandDock() {
           <span class="hc-name">${d.name} <span class="hc-size">${d.sizeText}</span></span>
           ${renderTagPills(d.tags)}
         </div>
-        <div class="hc-desc" style="margin-top:4px">${d.desc}</div>
+        <div class="hc-desc" style="margin-top:4px">${colorizeTagText(d.desc)}</div>
       </div>
       <div class="hc-drag-tip">按住拖上棋盘（其余 2 张换掉）</div>
     </div>`;
@@ -2850,7 +2869,7 @@ function updateConnBar(errMsg) {
     }
     el.classList.add('active-ok');
     const fxHtml = info.fx.length
-      ? info.fx.map(s => `<span class="conn-chip">${s}</span>`).join('')
+      ? info.fx.map(s => `<span class="conn-chip">${colorizeTagText(s)}</span>`).join('')
       : '<span style="color:#64748b">当前位置暂无邻格连接，得基础分</span>';
     el.innerHTML = `<span>正在拖放 <b>${d.name}</b>（基础 +${info.basePts}）：${fxHtml}</span><span style="color:#065f46">单次结算 <b>+${info.singlePts}</b> 分</span>`;
     return;
@@ -2862,7 +2881,7 @@ function updateConnBar(errMsg) {
     if (ex) {
       const d = BLD_DEFS[ex.defId];
       const brk = computeItemizedPtsFor(ex.defId, ex.r, ex.c, ex.rot, false, ex.uid);
-      const bStr = brk.bonuses.length ? brk.bonuses.map(b => `${b.name}+${b.pts}`).join('、') : '无邻格附加';
+      const bStr = brk.bonuses.length ? brk.bonuses.map(b => `<span class="kw-${b.tag}">${b.name}+${b.pts}</span>`).join('、') : '无邻格附加';
       const canTurn = d.arrows.length > 0 || d.cells.length > 1;
       const actTip = canTurn ? '右键/R 原地转向 · 左键按住拖移' : '左键按住可直接拖移换位';
       el.innerHTML = `<span><b>${d.name}</b> ${renderTagPills(d.tags)} 基础 +${brk.basePts}（${bStr} → 单次 +${brk.totalPts}）</span><span style="color:#ea580c">${actTip}</span>`;
@@ -2871,7 +2890,7 @@ function updateConnBar(errMsg) {
     const lid = G.land[r][c];
     if (lid) {
       const ld = LAND_DEFS[lid];
-      el.innerHTML = `<span><b>${ld.name}</b> ${renderTagPills(ld.tags)} ${lid === 'plain' ? '空位可拖放建筑' : ld.desc}</span>`;
+      el.innerHTML = `<span><b>${ld.name}</b> ${renderTagPills(ld.tags)} ${lid === 'plain' ? '空位可拖放建筑' : colorizeTagText(ld.desc)}</span>`;
       return;
     }
   }
@@ -2887,7 +2906,10 @@ function renderChainLog() {
     return;
   }
   box.innerHTML = list.map(e => {
-    const bTxt = (e.bonuses && e.bonuses.length) ? ` [基础+${e.basePts}, 邻格+${e.bonuses.reduce((s,x)=>s+x.pts,0)}${e.mult2?' ×2':''}]` : (e.mult2 ? ` [基础+${e.basePts} ×2]` : '');
+    const bParts = (e.bonuses && e.bonuses.length)
+      ? `, 邻格 ${e.bonuses.map(b => `<span class="kw-${b.tag}">${b.name}+${b.pts}</span>`).join(' ')}`
+      : '';
+    const bTxt = (bParts || e.mult2) ? ` [基础+${e.basePts}${bParts}${e.mult2 ? ' ×2' : ''}]` : '';
     return `<div class="log-row"><span>#${e.step} ${e.note}${bTxt}</span><b>+${e.pts}</b></div>`;
   }).join('');
   box.scrollTop = box.scrollHeight;
@@ -2905,7 +2927,7 @@ function renderChoicePanel() {
       const d = BLD_DEFS[id];
       return `<button class="pick-card" data-bid="${id}">
         <div class="pick-hd"><span>${d.name} <span style="font-size:10px;color:#64748b">${d.sizeText}</span></span>${renderTagPills(d.tags)}</div>
-        <div class="pick-desc">${d.desc}</div>
+        <div class="pick-desc">${colorizeTagText(d.desc)}</div>
       </button>`;
     }).join('');
     panel.innerHTML = `<div class="choice-modal-box">
@@ -2924,7 +2946,7 @@ function renderChoicePanel() {
       return `<button class="pick-card" data-lidx="${idx}">
         <div class="pick-hd"><span>${ld.name} <span style="font-size:10px;color:#64748b">${p.shapeName}</span></span>${renderTagPills(ld.tags)}</div>
         ${makeShapeMiniHtml(p.cells, ld.topHex)}
-        <div class="pick-desc">${ld.desc}</div>
+        <div class="pick-desc">${colorizeTagText(ld.desc)}</div>
       </button>`;
     }).join('');
     panel.innerHTML = `<div class="choice-modal-box expand-mode">
@@ -3025,7 +3047,7 @@ function renderDeckControlsAndCards(curTab, ctrlsEl, gridEl) {
   ctrlsEl.innerHTML = `
     <div class="lib-ctrl-group">
       <span class="lib-ctrl-lbl">筛选：</span>
-      ${filters.map(f => `<button type="button" class="lib-chip${G.libFilter===f.id?' active':''}" data-lf="${f.id}">${f.label}</button>`).join('')}
+      ${filters.map(f => `<button type="button" class="lib-chip${G.libFilter===f.id?' active':''}" data-lf="${f.id}">${colorizeTagText(f.label)}</button>`).join('')}
     </div>
     <div class="lib-ctrl-group">
       <span class="lib-ctrl-lbl">排序：</span>
@@ -3117,7 +3139,7 @@ function renderDeckControlsAndCards(curTab, ctrlsEl, gridEl) {
           ${renderTagPills(d.tags)}
           <span>占格 ${d.sizeText}</span>
         </div>
-        <div class="lc-desc" style="margin-top:5px">${d.desc}</div>
+        <div class="lc-desc" style="margin-top:5px">${colorizeTagText(d.desc)}</div>
       </div>
       <div class="lc-foot"><span>${footLeft}</span><span>${footRight}</span></div>
     </div>`;
