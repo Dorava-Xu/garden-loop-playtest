@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.20)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.21)</title>
 <style>
 :root {
   color-scheme: light;
@@ -531,7 +531,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.20</span>
+      <span class="badge-ver">v0.21</span>
     </div>
   </div>
 
@@ -700,34 +700,35 @@ html, body {
 const GRID_N = 8; // Center [2..5, 2..5] = 4x4 (16 cells) unlocked at start
 const MAX_TOTAL_STEPS = 110;
 
+const START_LAND_CELLS = 16;
 const DIFF_PRESETS = {
   easy: {
     id: 'easy', name: '轻松',
-    note: '10张起步 · 每关果园拼图叠地（第4关解锁高地）· 宽松试阵合神格',
-    targets: [40, 60, 88, 122, 220, 320, 430, 550],
-    basePlays: 10, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 5, endlessGrowth: 1.30,
-    formulaBase: 40, formulaRate: 1.45
+    note: '10张起步 · 每多扩满3格空地多放1张 · 宽松试阵合神格',
+    targets: [40, 58, 84, 115, 155, 205, 270, 355],
+    basePlays: 10, expandEvery: 1, cellsPerPlay: 3, maxBldTriggers: 5, endlessGrowth: 1.28,
+    formulaBase: 40, formulaRate: 1.36
   },
   normal: {
     id: 'normal', name: '标准',
-    note: '9张起步 · 每关果园叠地 + 第4关解锁石崖高地 · 中后期高地飞瀑与神格联动冲关',
-    targets: [54, 78, 115, 152, 310, 440, 580, 740],
-    basePlays: 9, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 5, endlessGrowth: 1.33,
-    formulaBase: 54, formulaRate: 1.45
+    note: '9张起步 · 圈内叠层合神格 vs 外扩每满3格多放1张 · 第4关解锁石崖高地(+3)',
+    targets: [54, 78, 112, 150, 200, 265, 350, 460],
+    basePlays: 9, expandEvery: 1, cellsPerPlay: 3, maxBldTriggers: 5, endlessGrowth: 1.30,
+    formulaBase: 54, formulaRate: 1.36
   },
   advanced: {
     id: 'advanced', name: '进阶',
-    note: '8张起步 · 每关果园叠地 + 第4关解锁石崖高地 · 紧手牌精算高低差与对色合成',
-    targets: [50, 72, 108, 146, 285, 405, 540, 690],
-    basePlays: 8, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 5, endlessGrowth: 1.34,
-    formulaBase: 50, formulaRate: 1.45
+    note: '8张起步 · 紧手牌权衡圈内叠星与外扩加放 · 高低差精算',
+    targets: [50, 74, 108, 148, 198, 265, 355, 475],
+    basePlays: 8, expandEvery: 1, cellsPerPlay: 3, maxBldTriggers: 5, endlessGrowth: 1.32,
+    formulaBase: 50, formulaRate: 1.38
   },
   hard: {
     id: 'hard', name: '困难',
-    note: '9张起步 · 每关果园叠地 + 第4关解锁石崖高地 · 触发上限6次 · 多神格极限连锁',
-    targets: [60, 86, 128, 172, 370, 530, 700, 890],
-    basePlays: 9, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 6, endlessGrowth: 1.36,
-    formulaBase: 60, formulaRate: 1.47
+    note: '9张起步 · 触发上限6次 · 高地指挥塔+多神格深度连锁',
+    targets: [60, 88, 128, 175, 238, 322, 435, 585],
+    basePlays: 9, expandEvery: 1, cellsPerPlay: 3, maxBldTriggers: 6, endlessGrowth: 1.34,
+    formulaBase: 60, formulaRate: 1.38
   }
 };
 const DEFAULT_PRESET_ID = 'normal';
@@ -772,7 +773,7 @@ const LAND_DEFS = {
   cliff: {
     id: 'cliff', name: '石崖岩基', tags: [], topHex: '#94a3b8', isCliff: true,
     stageNames: ['石崖高地', '石崖高地', '石崖高地'],
-    desc: '抬升岩基：盖在已有地皮上保留原颜色与等级，直接托高为「高地」（高处放水挂飞瀑+2/冲水车、风车不被平房挡风、闹市越顶双指）'
+    desc: '抬升岩基：盖在已有地皮上保留原颜色与等级，托高为「高地」（站高地自带 +3；高处放水挂飞瀑+3/冲水车；风车越平房；闹市越顶双指）'
   }
 };
 
@@ -920,8 +921,8 @@ const BLD_DEFS = {
   // Stage-4 High-Ground Synergy Cards (unlocked together with Stage-4 Cliff High Ground!)
   watchtower: {
     id: 'watchtower', name: '望江阁', tags: ['town'], minStage: 4, sizeText: '1×1',
-    cells: [[0,0]], basePts: 5, arrows: [],
-    desc: '基础 +5；上下左右每有 1 栋比自己矮的建筑（高地俯瞰平地），额外 +4'
+    cells: [[0,0]], basePts: 5, pullLowerNeighbors: true, arrows: [],
+    desc: '基础 +5；上下左右每有 1 栋比自己矮的建筑额外 +3，并使相邻比自己矮的建筑各额外触发 1 次'
   },
   stone_stairs: {
     id: 'stone_stairs', name: '半山石阶', tags: ['plant', 'town'], minStage: 4, sizeText: '1×1',
@@ -1025,8 +1026,9 @@ function getStageTarget(st) {
 }
 
 function calcMaxPlaysForStage(st, landCells, deckLen) {
-  const expCount = Math.floor(Math.max(0, st - 1) / Math.max(1, G.cfg.expandEvery));
-  const raw = G.cfg.basePlays + Math.floor(expCount * G.cfg.playsPerExpand);
+  const step = Math.max(1, G.cfg.cellsPerPlay || 3);
+  const extraByLand = Math.floor(Math.max(0, landCells - START_LAND_CELLS) / step);
+  const raw = G.cfg.basePlays + extraByLand;
   return Math.max(1, Math.min(deckLen, landCells, raw));
 }
 
@@ -1532,8 +1534,8 @@ function getOrthogonalTagSources(defId, r0, c0, rot, tag, ignoreUid) {
       const nr = r + dr, nc = c + dc, ck = `${nr},${nc}`;
       if (nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N || own.has(ck) || seenCell.has(ck)) continue;
       const nb = getPlacedAt(nr, nc, ignoreUid);
-      if (nb) {
-        if (bldHasTag(nb, tag) && !seenBld.has(nb.uid)) {
+      if (nb && bldHasTag(nb, tag)) {
+        if (!seenBld.has(nb.uid)) {
           seenBld.add(nb.uid);
           out.push({ kind: 'bld', uid: nb.uid, r: nb.r, c: nb.c, name: BLD_DEFS[nb.defId].name, tag });
         }
@@ -1597,7 +1599,7 @@ function computeItemizedPtsFor(defId, r0, c0, rot, isBurst, ignoreUid) {
   const lands = getFootprintLandCells(defId, r0, c0, rot);
 
   if (!isBurst) {
-    // 1. Universal Orchard Underfoot Terrain Stacking Bonus (Lv.1 = +2, Lv.2 = +5, Lv.3 = +5)
+    // 1. Universal Orchard Underfoot Terrain Stacking Bonus (Lv.1 = +2, Lv.2 = +5, Lv.3 = +5) + High-Ground Base (+3)
     for (const fl of lands) {
       const uPts = getLandCellBonusPts(fl.lid, fl.lv);
       if (uPts > 0) {
@@ -1607,11 +1609,18 @@ function computeItemizedPtsFor(defId, r0, c0, rot, isBurst, ignoreUid) {
           tag: fl.def.tags[0] || 'town', pts: uPts
         });
       }
+      if (isCellHigh(fl.r, fl.c)) {
+        bonuses.push({
+          kind: 'land', r: fl.r, c: fl.c,
+          name: '石崖高地',
+          tag: def.tags[0] || 'town', pts: 3
+        });
+      }
     }
 
-    // 1b. High-Ground Waterfall splash bonus (+2 per adjacent High-Ground water spilling onto this Flat-Ground building!)
+    // 1b. High-Ground Waterfall splash bonus (+3 per adjacent High-Ground water spilling onto this Flat-Ground building!)
     for (const wf of getIncomingWaterfalls(defId, r0, c0, rot, ignoreUid)) {
-      bonuses.push({ ...wf, pts: 2 });
+      bonuses.push({ ...wf, pts: 3 });
     }
 
     // 2. Building-specific adjacency / network bonuses
@@ -1665,7 +1674,7 @@ function computeItemizedPtsFor(defId, r0, c0, rot, isBurst, ignoreUid) {
       const selfElev = getBldElev(defId, r0, c0, rot);
       for (const nb of getNeighborsForFootprint(defId, r0, c0, rot, ignoreUid)) {
         if (getBldElev(nb.defId, nb.r, nb.c, nb.rot) < selfElev) {
-          bonuses.push({ kind: 'bld', uid: nb.uid, r: nb.r, c: nb.c, name: `俯瞰${BLD_DEFS[nb.defId].name}`, tag: 'town', pts: 4 });
+          bonuses.push({ kind: 'bld', uid: nb.uid, r: nb.r, c: nb.c, name: `俯瞰${BLD_DEFS[nb.defId].name}`, tag: 'town', pts: 3 });
         }
       }
     } else if (defId === 'stone_stairs') {
@@ -1693,11 +1702,15 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
   const nbs = getNeighborsForFootprint(defId, r0, c0, rot, ignoreUid);
   const fx = [];
 
-  const footBonuses = item.bonuses.filter(b => b.kind === 'land' && b.name.includes('级)'));
-  const otherBonuses = item.bonuses.filter(b => !(b.kind === 'land' && b.name.includes('级)')));
+  const footBonuses = item.bonuses.filter(b => b.kind === 'land' && (b.name.includes('级)') || b.name === '石崖高地'));
+  const wfBonuses = item.bonuses.filter(b => b.name && b.name.includes('飞瀑'));
+  const otherBonuses = item.bonuses.filter(b => !footBonuses.includes(b) && !wfBonuses.includes(b));
   for (const fb of footBonuses) {
-    const tLbl = TAG_META[fb.tag] ? `${TAG_META[fb.tag].label} ` : '';
+    const tLbl = (fb.name !== '石崖高地' && TAG_META[fb.tag]) ? `${TAG_META[fb.tag].label} ` : '';
     fx.push(`脚下${tLbl}${fb.name} +${fb.pts}`);
+  }
+  for (const wb of wfBonuses) {
+    fx.push(`🌊水 ${wb.name} +${wb.pts}`);
   }
   if (defId === 'water_mkt' || defId === 'great_tree') {
     const tKey = defId === 'water_mkt' ? 'water' : 'plant';
@@ -1722,6 +1735,12 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
   if (def.pullFirstTag) {
     const hit = nbs.find(nb => bldHasTag(nb, def.pullFirstTag));
     if (hit) fx.push(`使相邻 ${TAG_META[def.pullFirstTag].label} ${BLD_DEFS[hit.defId].name} 额外触发 1 次`);
+  }
+  if (def.pullLowerNeighbors) {
+    const selfElev = getBldElev(defId, r0, c0, rot);
+    const lowHits = nbs.filter(nb => getBldElev(nb.defId, nb.r, nb.c, nb.rot) < selfElev).map(nb => BLD_DEFS[nb.defId].name);
+    if (lowHits.length) fx.push(`居高指挥：使下方平地 ${lowHits.join('、')} 各额外触发 1 次`);
+    else if (selfElev === 0) fx.push('提示：放在石崖高地上可俯瞰触发相邻平地建筑');
   }
   if (def.sandwichPair) {
     const sw = inspectSandwichPair(defId, r0, c0, rot, ignoreUid);
@@ -1767,10 +1786,10 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
       fx.push(`注意：会挡住相邻 风车坊 1 面留空 (-4)`);
     }
     if (nb.defId === 'watchtower' && getBldElev(defId, r0, c0, rot) < getBldElev(nb.defId, nb.r, nb.c, nb.rot)) {
-      fx.push(`平地建筑给高处 望江阁 +4`);
+      fx.push(`平地建筑给高处 望江阁 +3，并会被 望江阁 额外触发 1 次`);
     }
     if (def.tags.includes('water') && getBldElev(defId, r0, c0, rot) > getBldElev(nb.defId, nb.r, nb.c, nb.rot)) {
-      fx.push(`🌊水 高台飞瀑润泽下方 ${nd.name} +2${nb.defId === 'mill' ? ' 并冲轮多触发 1 次' : ''}`);
+      fx.push(`🌊水 高台飞瀑润泽下方 ${nd.name} +3${nb.defId === 'mill' ? ' 并冲轮多触发 1 次' : ''}`);
     }
     if (def.tags.includes('water') && nb.defId === 'sapling') fx.push(`🌊水 给相邻 小树 +3`);
     if (def.tags.includes('water') && nb.defId === 'house') fx.push(`🌊水 给相邻 民居 +3`);
@@ -1798,6 +1817,12 @@ function collectPreviewLinks() {
     if (def.pullFirstTag) {
       const nb = getOrthogonalNeighbors(b).find(x => bldHasTag(x, def.pullFirstTag));
       if (nb) links.push({ from: b.uid, to: nb.uid, kind: 'pull' });
+    }
+    if (def.pullLowerNeighbors) {
+      const selfElev = getBldElev(b.defId, b.r, b.c, b.rot);
+      for (const nb of getOrthogonalNeighbors(b)) {
+        if (getBldElev(nb.defId, nb.r, nb.c, nb.rot) < selfElev) links.push({ from: b.uid, to: nb.uid, kind: 'pull' });
+      }
     }
     if (def.sandwichPair) {
       const sw = inspectSandwichPair(b.defId, b.r, b.c, b.rot, b.uid);
@@ -1889,6 +1914,14 @@ function simulateChain() {
         if (def.pullFirstTag) {
           const nb = nbs.find(x => bldHasTag(x, def.pullFirstTag) && triggers[x.uid] < maxCapOf(x));
           if (nb) queue.push({ uid: nb.uid, fromUid: b.uid, isBurst: false, isEcho: false });
+        }
+        if (def.pullLowerNeighbors) {
+          const selfElev = getBldElev(b.defId, b.r, b.c, b.rot);
+          for (const nb of nbs) {
+            if (getBldElev(nb.defId, nb.r, nb.c, nb.rot) < selfElev) {
+              queue.push({ uid: nb.uid, fromUid: b.uid, isBurst: false, isEcho: false });
+            }
+          }
         }
         if (def.sandwichPair) {
           const sw = inspectSandwichPair(b.defId, b.r, b.c, b.rot, b.uid);
@@ -2093,7 +2126,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { pick_starter: '开局选底盘', prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关选地皮', place_land: '铺果园地皮中', anim_land: '地皮合成演出中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.20)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.21)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -2101,7 +2134,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
     `- 当前牌库构成（${deckInfo.meta}）：${deckInfo.items}`
   ];
   if (G.cfg.presetId === 'custom') {
-    lines.push(`- 自定义参数：目标=[${G.cfg.targets.join(', ')}] | 起始=${G.cfg.basePlays}张 | 每${G.cfg.expandEvery}关扩地+${G.cfg.playsPerExpand}张 | 上限=${G.cfg.maxBldTriggers}次`);
+    lines.push(`- 自定义参数：目标=[${G.cfg.targets.join(', ')}] | 起始=${G.cfg.basePlays}张 | 每扩${G.cfg.cellsPerPlay || 3}格+1张 | 上限=${G.cfg.maxBldTriggers}次`);
   }
   lines.push(`- 体感勾选：${pickedChips && pickedChips.length ? pickedChips.join('；') : '未勾选'}`);
   lines.push(`- 意见与想法：${(noteText || '').trim() || '无'}`);
@@ -4298,11 +4331,14 @@ function renderHUD() {
   if (diffPill) diffPill.textContent = `难度：${curDiffName}`;
   document.getElementById('stagePill').textContent = G.stage <= 8 ? `第 ${G.stage} / 8 关` : `无尽第 ${G.stage} 关`;
   document.getElementById('playsPill').textContent = `本关已放：${G.playsUsed} / ${G.maxPlays}`;
-  const expEv = Math.max(1, G.cfg.expandEvery);
-  const remExp = expEv - ((G.stage - 1) % expEv);
-  document.getElementById('expandPill').textContent = expEv === 1 ? '每关过关拼图叠地' : (remExp === 1 ? '本关过关即扩地' : `扩地：再过 ${remExp} 关`);
-  const hiCnt = countHighLand();
-  document.getElementById('landPill').textContent = `空地：${countUnlockedLand()} 格${hiCnt > 0 ? `（高地 ${hiCnt}）` : ''}`;
+  const landCnt = countUnlockedLand(), hiCnt = countHighLand();
+  const cStep = Math.max(1, G.cfg.cellsPerPlay || 3);
+  const extraByLand = Math.floor(Math.max(0, landCnt - START_LAND_CELLS) / cStep);
+  const remCells = cStep - (Math.max(0, landCnt - START_LAND_CELLS) % cStep);
+  document.getElementById('expandPill').textContent = extraByLand > 0
+    ? `扩地加放：+${extraByLand} 张（再扩 ${remCells} 格+1）`
+    : `再外扩 ${remCells} 格可放 +1 张`;
+  document.getElementById('landPill').textContent = `空地：${landCnt} 格${hiCnt > 0 ? `（高地 ${hiCnt}）` : ''}`;
 
   document.getElementById('drawCount').textContent = G.drawPile.length;
   document.getElementById('deckTotalSub').textContent = `总 ${G.deck.length} 张 · 查看`;
@@ -4343,7 +4379,7 @@ function renderHUD() {
   else {
     bar.className = 'owned-lands show';
     const hiChip = hiCnt > 0
-      ? `<span class="ll-chip"><b>石崖高地×${hiCnt}</b><span class="t-pill tag-cliff">高地</span><span>${colorizeTagText('高处🌊水挂飞瀑+2/冲水车 · 风车越平房 · 闹市越顶双指')}</span></span>`
+      ? `<span class="ll-chip"><b>石崖高地×${hiCnt}</b><span class="t-pill tag-cliff">高地</span><span>${colorizeTagText('站上面自带 +3 · 高处🌊水挂飞瀑+3/冲水车 · 风车越平房 · 闹市越顶双指')}</span></span>`
       : '';
     bar.innerHTML = hiChip + tiers.map(t => {
       const ld = LAND_DEFS[t.lid];
@@ -4582,9 +4618,20 @@ function updateConnBar(errMsg) {
           });
           parts.push(`<b>满3级质变突变 ${chk.mutateCount} 格 → ${mutNames.join('、')}</b>`);
         }
-        if (chk.elevCount > 0) parts.push(`<b>石崖托高为高地 ×${chk.elevCount}格（保留原颜色与等级）</b>`);
+        if (chk.elevCount > 0) parts.push(`<b>石崖托高为高地 ×${chk.elevCount}格（站上面 +3，保留原颜色与等级）</b>`);
         if (chk.matchCount > chk.mutateCount) parts.push(`同色升2级(+5) ×${chk.matchCount - chk.mutateCount}格`);
-        if (chk.newCellsCount > 0) parts.push(`外扩新地 +${chk.newCellsCount}格`);
+        if (chk.newCellsCount > 0) {
+          const curLand = countUnlockedLand(), nextLand = curLand + chk.newCellsCount;
+          const cStep = Math.max(1, G.cfg.cellsPerPlay || 3);
+          const oldExtra = Math.floor(Math.max(0, curLand - START_LAND_CELLS) / cStep);
+          const newExtra = Math.floor(Math.max(0, nextLand - START_LAND_CELLS) / cStep);
+          if (newExtra > oldExtra) {
+            parts.push(`<b>外扩新地 +${chk.newCellsCount}格（下关可放上限 +${newExtra - oldExtra} 张！）</b>`);
+          } else {
+            const rem = cStep - (Math.max(0, nextLand - START_LAND_CELLS) % cStep);
+            parts.push(`外扩新地 +${chk.newCellsCount}格（再扩 ${rem} 格多放 1 张）`);
+          }
+        }
         if (chk.mismatchCount > 0) parts.push(`<span style="color:#b45309">异色覆盖重置为1级 ×${chk.mismatchCount}格（可按 R 旋转对色）</span>`);
         msg = `左键落拼图「${pTitle}」：${parts.length ? colorizeTagText(parts.join(' ｜ ')) : '转换普通空地为1级元素地'}（R/右键旋转）`;
       }
@@ -4661,7 +4708,7 @@ function updateConnBar(errMsg) {
       const hi = isCellHigh(r, c);
       const hiBadge = hi ? ' <span class="t-pill tag-cliff">石崖高地</span>' : '';
       const lvBadge = lid !== 'plain' ? ` <b style="color:${lv >= 3 ? '#dc2626' : '#b45309'}">${lv}级${lv >= 3 ? '·突变' : ''}</b>` : '';
-      const hiDesc = hi ? colorizeTagText(' ｜ 高处放🌊水向四周平地挂飞瀑(+2/冲水车)、风车越矮房、闹市越顶双指') : '';
+      const hiDesc = hi ? colorizeTagText(' ｜ 站高地自带 +3；高处放🌊水向四周平地挂飞瀑(+3/冲水车)、风车越矮房、闹市越顶双指') : '';
       el.innerHTML = `<span><b>${sName}</b>${hiBadge}${lvBadge} ${renderTagPills(ld.tags)} ${lid === 'plain' ? '空位可拖放建筑（过关拼图盖上来可变为 1 级元素地）' : colorizeTagText(getLandLiveDesc(lid, lv))}${hiDesc}</span>`;
       return;
     }
@@ -4755,9 +4802,10 @@ function renderChoicePanel() {
         <div class="pick-desc">${colorizeTagText(pDesc)}</div>
       </button>`;
     }).join('');
+    const cStep = Math.max(1, G.cfg.cellsPerPlay || 3);
     const unlockTip = G.stage === 3
-      ? '第4关新解锁「石崖岩基」：保留原色原等级托高成高地（高处🌊水挂飞瀑+2/冲水车 · 风车越平房 · 闹市越顶双指）！'
-      : '同色叠盖：1级 +2 → 2级 +5 → 满3级突变(🌊水变触发 2 次 / 🌿植被·🏘️街区变得分 ×2)，石崖格保留原色托高成高地';
+      ? `第4关新解锁「石崖岩基」：保留原色托高成高地（站高地 +3 · 高处🌊水挂飞瀑+3/冲水车 · 风车越平房 · 闹市越顶双指）！`
+      : `圈内同色叠盖升 2级(+5) → 满3级突变(×2 或 2 次) ｜ 伸出外圈每扩满 ${cStep} 格每关可多放 +1 张牌`;
     panel.innerHTML = `<div class="choice-modal-box expand-mode">
       <div class="choice-title">
         <span>果园拼图叠地${G.stage === 3 ? '（第 4 关新解锁平地/高地！）' : ''} — 选 1 块多格地皮</span>
@@ -5197,9 +5245,9 @@ function initCurveTunerUI() {
   });
 
   const pDefs = [
-    { key: 'basePlays',      title: '起始每关可放', sub: '第1关可放张数', min: 3, max: 20, step: 1 },
+    { key: 'basePlays',      title: '起始每关可放', sub: '16格起步可放张数', min: 3, max: 20, step: 1 },
     { key: 'expandEvery',    title: '拼图叠地间隔', sub: '每过几关拿1块地皮', min: 1, max: 6, step: 1 },
-    { key: 'playsPerExpand', title: '每次拿地加放', sub: '0.5=每2关多放1张', min: 0, max: 5, step: 0.5 },
+    { key: 'cellsPerPlay',   title: '外扩加放步长', sub: '每外扩满几格多放1张', min: 1, max: 10, step: 1 },
     { key: 'maxBldTriggers', title: '单建筑触发上限', sub: '防死循环单关上限', min: 1, max: 12, step: 1 },
     { key: 'endlessGrowth',  title: '第9关后倍率', sub: '无尽关目标增长率', min: 1.05, max: 2.5, step: 0.05 }
   ];
@@ -5299,8 +5347,8 @@ function bindSvgAndFormulaActions() {
       `【关卡数值曲线与节奏配置 · ${pLabel}】`,
       `- 1~8 关目标分：[${G.cfg.targets.join(', ')}]`,
       `- 起始每关可放张数：${G.cfg.basePlays}`,
-      `- 扩地间隔：每 ${G.cfg.expandEvery} 关扩 1 次`,
-      `- 每次扩地增加可放：+${G.cfg.playsPerExpand} 张`,
+      `- 扩地间隔：每 ${G.cfg.expandEvery} 关拿 1 块拼图`,
+      `- 外扩加放步长：每多扩满 ${G.cfg.cellsPerPlay || 3} 格空地，每关可放 +1 张`,
       `- 单建筑每关触发上限：${G.cfg.maxBldTriggers} 次`,
       `- 第 9 关后无尽增长倍率：${G.cfg.endlessGrowth}`
     ].join('\n');
@@ -5340,7 +5388,7 @@ function renderCurveTuner(lockedMaxY) {
     if (inp && document.activeElement !== inp) inp.value = v;
     if (box) box.classList.toggle('cur', G.stage === i + 1);
   });
-  for (const k of ['basePlays', 'expandEvery', 'playsPerExpand', 'maxBldTriggers', 'endlessGrowth']) {
+  for (const k of ['basePlays', 'expandEvery', 'cellsPerPlay', 'maxBldTriggers', 'endlessGrowth']) {
     const inp = document.getElementById(`pace_${k}`);
     if (inp && document.activeElement !== inp) inp.value = G.cfg[k];
   }
@@ -5379,8 +5427,8 @@ function renderCurveTuner(lockedMaxY) {
   G.cfg.targets.forEach((v, i) => {
     const st = i + 1, x = stageIdxToX(i).toFixed(1), y = valToY(v, maxY).toFixed(1);
     const expCnt = Math.floor((st - 1) / expEv);
-    const estPlays = G.cfg.basePlays + Math.floor(expCnt * G.cfg.playsPerExpand);
-    const estLand = 16 + expCnt * 2.0;
+    const estLand = 16 + expCnt * 1.5;
+    const estPlays = G.cfg.basePlays + Math.floor(Math.max(0, Math.round(estLand) - 16) / Math.max(1, G.cfg.cellsPerPlay || 3));
     if (G.stage === st) {
       out += `<line x1="${x}" y1="${SVG_BOX.padT}" x2="${x}" y2="${SVG_BOX.h - SVG_BOX.padB}" stroke="#fdba74" stroke-width="1.5" stroke-dasharray="3 3"/>`;
     }
