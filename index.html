@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.16 · 无框顺滑连读数值与全地皮辨识版)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.17 · 果园拼图叠层与3级突变版)</title>
 <style>
 :root {
   color-scheme: light;
@@ -506,7 +506,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.16</span>
+      <span class="badge-ver">v0.17</span>
     </div>
   </div>
 
@@ -621,8 +621,8 @@ html, body {
       <div class="formula-bar">
         <span>一键拉平滑曲线：</span>
         <div class="formula-ctrls">
-          <label>首关基数 <input type="number" class="num-inp" id="inpFormBase" style="width:60px" min="10" max="200" step="2" value="48"></label>
-          <label>每关倍率 <input type="number" class="num-inp" id="inpFormRate" style="width:68px" min="1.05" max="2.5" step="0.02" value="1.39"></label>
+          <label>首关基数 <input type="number" class="num-inp" id="inpFormBase" style="width:60px" min="10" max="200" step="2" value="54"></label>
+          <label>每关倍率 <input type="number" class="num-inp" id="inpFormRate" style="width:68px" min="1.05" max="2.5" step="0.02" value="1.45"></label>
           <button class="btn-sm" id="btnApplyFormula" type="button">按公式重算 1~8 关</button>
           <span class="copy-ok" id="cfgCopyMsg"></span>
         </div>
@@ -678,31 +678,31 @@ const MAX_TOTAL_STEPS = 110;
 const DIFF_PRESETS = {
   easy: {
     id: 'easy', name: '轻松',
-    note: '10张起步 · 每2关扩地+1张 · 宽松试阵',
-    targets: [34, 52, 74, 102, 155, 220, 300, 390],
-    basePlays: 10, expandEvery: 2, playsPerExpand: 1, maxBldTriggers: 5, endlessGrowth: 1.30,
-    formulaBase: 34, formulaRate: 1.41
+    note: '10张起步 · 每关果园拼图叠地 · 宽松试阵合神格',
+    targets: [40, 60, 88, 130, 220, 320, 430, 550],
+    basePlays: 10, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 5, endlessGrowth: 1.30,
+    formulaBase: 40, formulaRate: 1.45
   },
   normal: {
     id: 'normal', name: '标准',
-    note: '9张起步 · 每2关扩地+1张 · 第5关随大件成型分段跃升',
-    targets: [48, 64, 84, 106, 210, 295, 380, 470],
-    basePlays: 9, expandEvery: 2, playsPerExpand: 1, maxBldTriggers: 5, endlessGrowth: 1.33,
-    formulaBase: 48, formulaRate: 1.39
+    note: '9张起步 · 每关果园拼图叠地（同色3层突变）· 中后期需养出突变神格冲关',
+    targets: [54, 78, 115, 175, 310, 440, 580, 740],
+    basePlays: 9, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 5, endlessGrowth: 1.33,
+    formulaBase: 54, formulaRate: 1.45
   },
   advanced: {
     id: 'advanced', name: '进阶',
-    note: '8张起步 · 每3关扩地+2张 · 前期紧空间精算、过考集中释放',
-    targets: [44, 58, 72, 110, 185, 250, 340, 430],
-    basePlays: 8, expandEvery: 3, playsPerExpand: 2, maxBldTriggers: 5, endlessGrowth: 1.34,
-    formulaBase: 44, formulaRate: 1.39
+    note: '8张起步 · 每关果园拼图叠地 · 紧手牌精算对色合成',
+    targets: [50, 72, 108, 165, 285, 405, 540, 690],
+    basePlays: 8, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 5, endlessGrowth: 1.34,
+    formulaBase: 50, formulaRate: 1.45
   },
   hard: {
     id: 'hard', name: '困难',
-    note: '9张起步 · 每2关扩地+1张 · 触发上限6次 · 全程高压冲分',
-    targets: [52, 70, 92, 118, 245, 345, 445, 560],
-    basePlays: 9, expandEvery: 2, playsPerExpand: 1, maxBldTriggers: 6, endlessGrowth: 1.36,
-    formulaBase: 52, formulaRate: 1.41
+    note: '9张起步 · 每关果园拼图叠地 · 触发上限6次 · 多神格极限连锁',
+    targets: [60, 86, 128, 195, 370, 530, 700, 890],
+    basePlays: 9, expandEvery: 1, playsPerExpand: 0.5, maxBldTriggers: 6, endlessGrowth: 1.36,
+    formulaBase: 60, formulaRate: 1.47
   }
 };
 const DEFAULT_PRESET_ID = 'normal';
@@ -721,13 +721,55 @@ const TAG_META = {
 };
 
 const LAND_DEFS = {
-  plain:  { id: 'plain',  name: '普通空地',   tags: [],                 topHex: '#475569', desc: '普通空地' },
-  water:  { id: 'water',  name: '浅水洼地',   tags: ['water'],          topHex: '#38bdf8', desc: '地块自带 🌊水（站在上面的建筑视为相邻有 1 个 🌊水）' },
-  plant:  { id: 'plant',  name: '绿荫草地',   tags: ['plant'],          topHex: '#22c55e', desc: '地块自带 🌿植被（站在上面的建筑视为相邻有 1 个 🌿植被）' },
-  marsh:  { id: 'marsh',  name: '湿地花坪',   tags: ['water', 'plant'], topHex: '#2dd4bf', desc: '地块同时自带 🌊水 与 🌿植被' },
-  market: { id: 'market', name: '青石旺铺地', tags: [], echo: true,     topHex: '#ea580c', desc: '站在上面的建筑会触发 2 次' },
-  high:   { id: 'high',   name: '石砌高台',   tags: [], mult2: true,    topHex: '#eab308', desc: '站在上面的建筑最终得分 ×2' }
+  plain: {
+    id: 'plain', name: '普通空地', tags: [], topHex: '#475569',
+    stageNames: ['普通空地', '普通空地', '普通空地'],
+    desc: '普通空地（任意元素地皮覆盖上去即可变为 1 级元素地）'
+  },
+  water: {
+    id: 'water', name: '浅水洼地', tags: ['water'], topHex: '#38bdf8',
+    stageNames: ['浅水洼地', '深泉水阶', '灵泉涌池'],
+    mutateType: 'echo',
+    desc: '自带 🌊水；1级站上面 +2 → 同色叠2级 +5 → 叠满3级突变为「灵泉涌池」(+5 且建筑触发 2 次)'
+  },
+  plant: {
+    id: 'plant', name: '绿荫草地', tags: ['plant'], topHex: '#22c55e',
+    stageNames: ['绿荫草地', '繁花沃土', '古木灵台'],
+    mutateType: 'mult2',
+    desc: '自带 🌿植被；1级站上面 +2 → 同色叠2级 +5 → 叠满3级突变为「古木灵台」(+5 且最终得分 ×2)'
+  },
+  town: {
+    id: 'town', name: '青石街地', tags: ['town'], topHex: '#ea580c',
+    stageNames: ['青石街地', '锦绣坊市', '鎏金旺铺'],
+    mutateType: 'mult2',
+    desc: '自带 🏘️街区；1级站上面 +2 → 同色叠2级 +5 → 叠满3级突变为「鎏金旺铺」(+5 且最终得分 ×2)'
+  }
 };
+
+function getLandCellBonusPts(lid, lv) {
+  if (!lid || lid === 'plain') return 0;
+  return lv >= 2 ? 5 : 2;
+}
+function isLandEcho(lid, lv) { return lid === 'water' && lv >= 3; }
+function isLandMult2(lid, lv) { return (lid === 'plant' || lid === 'town') && lv >= 3; }
+function getLandStageName(lid, lv) {
+  const d = LAND_DEFS[lid] || LAND_DEFS.plain;
+  const idx = Math.max(0, Math.min(2, (lv || 1) - 1));
+  return d.stageNames ? d.stageNames[idx] : d.name;
+}
+function getLandLiveDesc(lid, lv) {
+  if (!lid || lid === 'plain') return LAND_DEFS.plain.desc;
+  const pts = getLandCellBonusPts(lid, lv);
+  const tLbl = TAG_META[lid] ? TAG_META[lid].label : '';
+  if (lv >= 3) {
+    const mut = isLandEcho(lid, lv) ? '站在上面的建筑触发 2 次' : '站在上面的建筑最终得分 ×2';
+    return `3级满层突变神格（自带 ${tLbl}）：站上面 +${pts}，且${mut}`;
+  }
+  const nextHint = lv === 2
+    ? `再叠 1 层同色 ${tLbl} 即突变为「${getLandStageName(lid, 3)}」(${isLandEcho(lid, 3) ? '触发 2 次' : '得分 ×2'})`
+    : `同色再叠升2级(+5)，满3级突变${isLandEcho(lid, 3) ? '触发 2 次' : '得分 ×2'}`;
+  return `${lv}级元素地（自带 ${tLbl}）：站上面 +${pts}；${nextHint}`;
+}
 
 const PATCH_SHAPES = [
   { key: 'L3', name: 'L形 3格',  cells: [[0,0],[1,0],[1,1]] },
@@ -736,22 +778,22 @@ const PATCH_SHAPES = [
   { key: 'T4', name: 'T形 4格',  cells: [[0,0],[0,1],[0,2],[1,1]] }
 ];
 
-// Route A: Backpack-Battles-style Starter Chassis (4x4 board starts with a 4-cell signature center core!)
+// Starter Chassis: 4x4 board starts with 4 Lv.1 foundational elemental tiles (zero free x2/retrigger — earn mutations by Orchard stacking!)
 const STARTER_BASES = {
   water_vein: {
     id: 'water_vein', name: '清泉水脉底盘', tags: ['water', 'plant'],
-    tiles: [[3,2,'water'], [3,3,'water'], [4,3,'water'], [4,4,'marsh']],
-    desc: '中央自带 L 型 3 格浅水洼地(🌊水) + 1 格湿地花坪(🌊水+🌿植被)，开局即成 4 格连通水系，贴岸摆树/摆房或连大河立刻成型'
+    tiles: [[3,2,'water'], [3,3,'water'], [4,3,'water'], [4,4,'plant']],
+    desc: '中央自带 L 型 3 格 1 级浅水洼地(🌊水 +2) + 1 格绿荫草地(🌿植被 +2)；过关对准水脉叠满 3 层可突变为触发 2 次的灵泉涌池'
   },
   grove_high: {
-    id: 'grove_high', name: '芳草高台底盘', tags: ['plant'],
-    tiles: [[3,2,'plant'], [3,3,'plant'], [4,3,'plant'], [3,4,'high']],
-    desc: '中央自带 3 格相连绿荫草地(🌿植被) + 1 格黄金位石砌高台(得分 ×2)，可把主力高分建筑架上高台或往外接成大林区'
+    id: 'grove_high', name: '芳草林荫底盘', tags: ['plant', 'town'],
+    tiles: [[3,2,'plant'], [3,3,'plant'], [4,3,'plant'], [3,4,'town']],
+    desc: '中央自带 L 型 3 格 1 级绿荫草地(🌿植被 +2) + 1 格青石街地(🏘️街区 +2)；过关对准草地叠满 3 层可突变为得分 ×2 的古木灵台'
   },
   bustle_street: {
-    id: 'bustle_street', name: '青石旺街底盘', tags: ['town'],
-    tiles: [[3,3,'market'], [4,4,'market'], [3,4,'water'], [4,3,'plant']],
-    desc: '中央自带 2 格青石旺铺地(建筑触发 2 次) + 1 格浅水洼地(🌊水) + 1 格绿荫草地(🌿植被)，适合围绕双发旺铺位打高频连锁'
+    id: 'bustle_street', name: '青石街巷底盘', tags: ['town', 'water', 'plant'],
+    tiles: [[3,3,'town'], [4,4,'town'], [3,4,'water'], [4,3,'plant']],
+    desc: '中央自带 2 格 1 级青石街地(🏘️街区 +2) + 1 格浅水洼地(🌊水 +2) + 1 格绿荫草地(🌿植被 +2)；对准街地叠满 3 层可突变为得分 ×2 的鎏金旺铺'
   }
 };
 
@@ -941,7 +983,7 @@ function getStageTarget(st) {
 
 function calcMaxPlaysForStage(st, landCells, deckLen) {
   const expCount = Math.floor(Math.max(0, st - 1) / Math.max(1, G.cfg.expandEvery));
-  const raw = G.cfg.basePlays + expCount * G.cfg.playsPerExpand;
+  const raw = G.cfg.basePlays + Math.floor(expCount * G.cfg.playsPerExpand);
   return Math.max(1, Math.min(deckLen, landCells, raw));
 }
 
@@ -973,6 +1015,21 @@ function getOwnedSpecialLandIds() {
     }
   }
   return [...s];
+}
+
+function getOwnedSpecialLandTiers() {
+  const map = new Map();
+  for (let r = 0; r < GRID_N; r++) {
+    for (let c = 0; c < GRID_N; c++) {
+      const lid = G.land[r][c];
+      if (!lid || lid === 'plain') continue;
+      const lv = getLandLevel(r, c);
+      const k = `${lid}_${lv}`;
+      if (!map.has(k)) map.set(k, { lid, lv, count: 0 });
+      map.get(k).count++;
+    }
+  }
+  return [...map.values()].sort((a, b) => b.lv - a.lv || a.lid.localeCompare(b.lid));
 }
 
 function resetPlain4x4Board() {
@@ -1168,57 +1225,74 @@ function findDisplacedBorderCells(needCount, excludedSet) {
   return out;
 }
 
-// Unified Land Placement & Reserved Land-Overlay Interface ('displace' | 'overwrite' | 'stack_upgrade')
+// Unified Orchard Land-Overlay & Straddle-Expansion Interface ('stack_upgrade' default | 'displace' | 'overwrite')
 const LAND_OVERLAY_API = {
-  mode: 'displace', // Route A default: 'displace' (0-loss inner displacement); reserved: 'overwrite', 'stack_upgrade'
+  mode: 'stack_upgrade', // v0.17 (1A+2B+3A) default: Orchard same-color stacking -> Lv.3 mutation + straddle expansion
   setMode(m) {
     if (m === 'displace' || m === 'overwrite' || m === 'stack_upgrade') this.mode = m;
   },
-  plan(shapeCells, r0, c0, rot, newLandId, overrideMode) {
+  plan(shapeCells, r0, c0, rot, landIdOrArr, overrideMode) {
     const mode = overrideMode || this.mode;
     const cells = getPatchWorldCells(shapeCells, r0, c0, rot);
+    const cellLids = cells.map((_, i) => Array.isArray(landIdOrArr) ? (landIdOrArr[i] || 'water') : (landIdOrArr || 'water'));
     const excl = new Set(cells.map(([r, c]) => `${r},${c}`));
-    let touchesUnlocked = false, overlapCount = 0;
-    for (const [r, c] of cells) {
+    let touchesUnlocked = false, overlapCount = 0, newCellsCount = 0, matchCount = 0, mutateCount = 0, mismatchCount = 0;
+    for (let i = 0; i < cells.length; i++) {
+      const [r, c] = cells[i];
       if (r < 0 || r >= GRID_N || c < 0 || c >= GRID_N) return { ok: false, reason: '超出 8×8 园地范围' };
-      if (G.land[r][c]) {
+      const curId = G.land[r][c];
+      if (curId) {
         touchesUnlocked = true;
         overlapCount++;
-        if (mode === 'displace' && G.land[r][c] !== 'plain') {
-          return { ok: false, reason: '此处已是特殊地皮（可放在普通空地挤出外扩，或直接贴外圈绿边）' };
+        if (mode === 'displace' && curId !== 'plain') {
+          return { ok: false, reason: '内圈挤出模式下仅可压普通空地（切回默认果园叠层模式即可覆盖升级）' };
         }
       } else {
+        newCellsCount++;
         for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
           const nr = r + dr, nc = c + dc;
           if (nr >= 0 && nr < GRID_N && nc >= 0 && nc < GRID_N && G.land[nr][nc]) touchesUnlocked = true;
         }
       }
     }
-    if (!touchesUnlocked) return { ok: false, reason: '新地皮必须紧贴现有园地（或直接放进内圈普通空地上自动外推扩容）' };
+    if (!touchesUnlocked) return { ok: false, reason: '新拼图必须紧贴现有园地，或直接叠在现有地皮上升级' };
     if (mode === 'displace') {
       const pushedCells = findDisplacedBorderCells(overlapCount, excl);
       if (pushedCells.length < overlapCount) return { ok: false, reason: '外圈剩余空位不足以腾挪内圈格子' };
-      return { ok: true, mode, cells, pushedCells, newLandId, overlapCount };
+      const upgrades = cells.map(([r, c], i) => [r, c, 1, cellLids[i], 'new']);
+      return { ok: true, mode, cells, cellLids, pushedCells, upgrades, newLandId: cellLids[0], overlapCount, newCellsCount: cells.length, matchCount: 0, mutateCount: 0, mismatchCount: 0 };
     }
     const upgrades = [];
-    for (const [r, c] of cells) {
-      const curId = G.land[r][c];
-      const nextLv = (mode === 'stack_upgrade' && curId && curId === newLandId) ? Math.min(3, getLandLevel(r, c) + 1) : 1;
-      upgrades.push([r, c, nextLv]);
+    for (let i = 0; i < cells.length; i++) {
+      const [r, c] = cells[i], lid = cellLids[i], curId = G.land[r][c];
+      let nextLv = 1, op = 'new';
+      if (curId) {
+        if (curId === 'plain') { nextLv = 1; op = 'convert'; }
+        else if (mode === 'stack_upgrade' && curId === lid) {
+          const curLv = getLandLevel(r, c);
+          nextLv = Math.min(3, curLv + 1);
+          if (curLv < 3) { matchCount++; op = nextLv === 3 ? 'mutate' : 'upgrade'; if (nextLv === 3) mutateCount++; }
+          else op = 'maxed';
+        } else {
+          nextLv = 1; op = 'reset';
+          if (curId !== lid) mismatchCount++;
+        }
+      }
+      upgrades.push([r, c, nextLv, lid, op]);
     }
-    return { ok: true, mode, cells, pushedCells: [], upgrades, newLandId, overlapCount };
+    return { ok: true, mode, cells, cellLids, pushedCells: [], upgrades, newLandId: cellLids[0], overlapCount, newCellsCount, matchCount, mutateCount, mismatchCount };
   },
   apply(planRes) {
     if (!planRes || !planRes.ok) return false;
-    const lid = planRes.newLandId || 'plain';
+    const defLid = planRes.newLandId || 'plain';
     for (const [pr, pc] of (planRes.pushedCells || [])) {
       G.land[pr][pc] = 'plain';
       G.landLv[pr][pc] = 1;
     }
     if (planRes.upgrades && planRes.upgrades.length) {
-      for (const [r, c, lv] of planRes.upgrades) { G.land[r][c] = lid; G.landLv[r][c] = lv; }
+      for (const [r, c, lv, cLid] of planRes.upgrades) { G.land[r][c] = cLid || defLid; G.landLv[r][c] = lv; }
     } else {
-      for (const [r, c] of planRes.cells) { G.land[r][c] = lid; G.landLv[r][c] = 1; }
+      for (const [r, c] of planRes.cells) { G.land[r][c] = defLid; G.landLv[r][c] = 1; }
     }
     return true;
   },
@@ -1232,15 +1306,15 @@ const LAND_OVERLAY_API = {
   }
 };
 
-function canPlacePatch(shapeCells, r0, c0, rot, landId) {
-  const lid = landId || (G.selPatch && G.selPatch.landId) || 'water';
-  return LAND_OVERLAY_API.plan(shapeCells, r0, c0, rot, lid);
+function canPlacePatch(shapeCells, r0, c0, rot, landIdOrArr) {
+  const lids = landIdOrArr || (G.selPatch && (G.selPatch.cellLands || G.selPatch.landId)) || 'water';
+  return LAND_OVERLAY_API.plan(shapeCells, r0, c0, rot, lids);
 }
 
-function hasAnyValidPatchPlacement(shapeCells) {
+function hasAnyValidPatchPlacement(shapeCells, cellLands) {
   for (let rot = 0; rot < 4; rot++) {
     for (let r = 0; r < GRID_N; r++) for (let c = 0; c < GRID_N; c++) {
-      if (canPlacePatch(shapeCells, r, c, rot).ok) return true;
+      if (canPlacePatch(shapeCells, r, c, rot, cellLands).ok) return true;
     }
   }
   return false;
@@ -1250,13 +1324,13 @@ function getFootprintLandCells(defId, r0, c0, rot) {
   const out = [];
   for (const [r, c] of getBldWorldCells(defId, r0, c0, rot)) {
     const lid = (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) ? G.land[r][c] : null;
-    if (lid) out.push({ r, c, lid, def: LAND_DEFS[lid] });
+    if (lid) out.push({ r, c, lid, lv: getLandLevel(r, c), def: LAND_DEFS[lid] || LAND_DEFS.plain });
   }
   return out;
 }
 
-function bldOnEchoLand(b) { return getFootprintLandCells(b.defId, b.r, b.c, b.rot).some(x => x.def.echo); }
-function bldOnHighLand(b) { return getFootprintLandCells(b.defId, b.r, b.c, b.rot).some(x => x.def.mult2); }
+function bldOnEchoLand(b) { return getFootprintLandCells(b.defId, b.r, b.c, b.rot).some(x => isLandEcho(x.lid, x.lv)); }
+function bldOnHighLand(b) { return getFootprintLandCells(b.defId, b.r, b.c, b.rot).some(x => isLandMult2(x.lid, x.lv)); }
 function bldHasTag(b, tag) { return BLD_DEFS[b.defId].tags.includes(tag); }
 
 function getNeighborsForFootprint(defId, r0, c0, rot, ignoreUid) {
@@ -1337,47 +1411,80 @@ function inspectSandwichPair(defId, r0, c0, rot, ignoreUid) {
   return { matched: true, sharedTag: shared[0], sharedTags: shared, b0, b1 };
 }
 
+// Helper: find orthogonal neighbor cells (excluding footprint) that carry `tag` via placed building OR unoccupied elemental land
+function getOrthogonalTagSources(defId, r0, c0, rot, tag, ignoreUid) {
+  const cells = getBldWorldCells(defId, r0, c0, rot);
+  const own = new Set(cells.map(([r, c]) => `${r},${c}`));
+  const seenBld = new Set(), seenCell = new Set(), out = [];
+  for (const [r, c] of cells) {
+    for (const [dr, dc] of [[-1,0],[0,1],[1,0],[0,-1]]) {
+      const nr = r + dr, nc = c + dc, ck = `${nr},${nc}`;
+      if (nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N || own.has(ck) || seenCell.has(ck)) continue;
+      const nb = getPlacedAt(nr, nc, ignoreUid);
+      if (nb) {
+        if (bldHasTag(nb, tag) && !seenBld.has(nb.uid)) {
+          seenBld.add(nb.uid);
+          out.push({ kind: 'bld', uid: nb.uid, r: nb.r, c: nb.c, name: BLD_DEFS[nb.defId].name, tag });
+        }
+      } else {
+        const lid = G.land[nr][nc];
+        if (lid && LAND_DEFS[lid] && LAND_DEFS[lid].tags.includes(tag)) {
+          seenCell.add(ck);
+          out.push({ kind: 'land', r: nr, c: nc, name: getLandStageName(lid, getLandLevel(nr, nc)), tag });
+        }
+      }
+    }
+  }
+  return out;
+}
+
 // Itemized score breakdown with exact neighbor / land coordinates for Beat-2 fly-in animation!
 function computeItemizedPtsFor(defId, r0, c0, rot, isBurst, ignoreUid) {
   const def = BLD_DEFS[defId];
   const basePts = isBurst ? (def.burstPts || def.basePts) : def.basePts;
   const bonuses = [];
   const lands = getFootprintLandCells(defId, r0, c0, rot);
-  const nbs = getNeighborsForFootprint(defId, r0, c0, rot, ignoreUid);
 
   if (!isBurst) {
-    if (defId === 'pool' || defId === 'lotus' || defId === 'bridge') {
-      for (const wl of lands.filter(x => x.def.tags.includes('water'))) {
-        const lv = getLandLevel(wl.r, wl.c);
-        bonuses.push({ kind: 'land', r: wl.r, c: wl.c, name: lv > 1 ? `${wl.def.name}Lv.${lv}` : wl.def.name, tag: 'water', pts: 2 * lv });
+    // 1. Universal Orchard Underfoot Terrain Stacking Bonus (Lv.1 = +2, Lv.2 = +5, Lv.3 = +5)
+    for (const fl of lands) {
+      const uPts = getLandCellBonusPts(fl.lid, fl.lv);
+      if (uPts > 0) {
+        bonuses.push({
+          kind: 'land', r: fl.r, c: fl.c,
+          name: `${getLandStageName(fl.lid, fl.lv)}(${fl.lv}级)`,
+          tag: fl.def.tags[0] || 'town', pts: uPts
+        });
       }
-      for (const nb of nbs) {
-        if (bldHasTag(nb, 'water')) bonuses.push({ kind: 'bld', uid: nb.uid, r: nb.r, c: nb.c, name: BLD_DEFS[nb.defId].name, tag: 'water', pts: 2 });
+    }
+
+    // 2. Building-specific adjacency / network bonuses
+    if (defId === 'pool' || defId === 'lotus' || defId === 'bridge') {
+      for (const src of getOrthogonalTagSources(defId, r0, c0, rot, 'water', ignoreUid)) {
+        bonuses.push({ ...src, pts: 2 });
       }
     } else if (defId === 'sapling') {
+      const wSrc = getOrthogonalTagSources(defId, r0, c0, rot, 'water', ignoreUid)[0];
       const wl = lands.find(x => x.def.tags.includes('water'));
-      const wNb = nbs.find(nb => bldHasTag(nb, 'water'));
-      if (wNb) bonuses.push({ kind: 'bld', uid: wNb.uid, r: wNb.r, c: wNb.c, name: BLD_DEFS[wNb.defId].name, tag: 'water', pts: 3 });
-      else if (wl) { const lv = getLandLevel(wl.r, wl.c); bonuses.push({ kind: 'land', r: wl.r, c: wl.c, name: lv > 1 ? `${wl.def.name}Lv.${lv}` : wl.def.name, tag: 'water', pts: 3 * lv }); }
+      if (wSrc) bonuses.push({ ...wSrc, pts: 3 });
+      else if (wl) bonuses.push({ kind: 'land', r: wl.r, c: wl.c, name: '近水滋养', tag: 'water', pts: 3 });
     } else if (defId === 'house') {
+      const wSrc = getOrthogonalTagSources(defId, r0, c0, rot, 'water', ignoreUid)[0];
       const wl = lands.find(x => x.def.tags.includes('water'));
-      const wNb = nbs.find(nb => bldHasTag(nb, 'water'));
-      if (wNb) bonuses.push({ kind: 'bld', uid: wNb.uid, r: wNb.r, c: wNb.c, name: BLD_DEFS[wNb.defId].name, tag: 'water', pts: 3 });
-      else if (wl) { const lv = getLandLevel(wl.r, wl.c); bonuses.push({ kind: 'land', r: wl.r, c: wl.c, name: lv > 1 ? `${wl.def.name}Lv.${lv}` : wl.def.name, tag: 'water', pts: 3 * lv }); }
+      if (wSrc) bonuses.push({ ...wSrc, pts: 3 });
+      else if (wl) bonuses.push({ kind: 'land', r: wl.r, c: wl.c, name: '近水', tag: 'water', pts: 3 });
 
+      const pSrc = getOrthogonalTagSources(defId, r0, c0, rot, 'plant', ignoreUid)[0];
       const pl = lands.find(x => x.def.tags.includes('plant'));
-      const pNb = nbs.find(nb => bldHasTag(nb, 'plant'));
-      if (pNb) bonuses.push({ kind: 'bld', uid: pNb.uid, r: pNb.r, c: pNb.c, name: BLD_DEFS[pNb.defId].name, tag: 'plant', pts: 3 });
-      else if (pl) { const lv = getLandLevel(pl.r, pl.c); bonuses.push({ kind: 'land', r: pl.r, c: pl.c, name: lv > 1 ? `${pl.def.name}Lv.${lv}` : pl.def.name, tag: 'plant', pts: 3 * lv }); }
+      if (pSrc) bonuses.push({ ...pSrc, pts: 3 });
+      else if (pl) bonuses.push({ kind: 'land', r: pl.r, c: pl.c, name: '近林', tag: 'plant', pts: 3 });
     } else if (defId === 'water_mkt') {
       for (const cItem of collectConnectedTagCells(defId, r0, c0, rot, 'water', ignoreUid)) {
-        const lv = cItem.kind === 'land' ? getLandLevel(cItem.r, cItem.c) : 1;
-        bonuses.push({ kind: cItem.kind, uid: cItem.uid, r: cItem.r, c: cItem.c, name: lv > 1 ? `${cItem.name}Lv.${lv}` : cItem.name, tag: 'water', pts: 2 * lv });
+        bonuses.push({ kind: cItem.kind, uid: cItem.uid, r: cItem.r, c: cItem.c, name: cItem.name, tag: 'water', pts: 2 });
       }
     } else if (defId === 'great_tree') {
       for (const cItem of collectConnectedTagCells(defId, r0, c0, rot, 'plant', ignoreUid)) {
-        const lv = cItem.kind === 'land' ? getLandLevel(cItem.r, cItem.c) : 1;
-        bonuses.push({ kind: cItem.kind, uid: cItem.uid, r: cItem.r, c: cItem.c, name: lv > 1 ? `${cItem.name}Lv.${lv}` : cItem.name, tag: 'plant', pts: 3 * lv });
+        bonuses.push({ kind: cItem.kind, uid: cItem.uid, r: cItem.r, c: cItem.c, name: cItem.name, tag: 'plant', pts: 3 });
       }
     } else if (defId === 'windmill') {
       for (const [dr, dc] of [[-1,0],[0,1],[1,0],[0,-1]]) {
@@ -1399,8 +1506,8 @@ function computeItemizedPtsFor(defId, r0, c0, rot, isBurst, ignoreUid) {
   }
 
   let sub = basePts + bonuses.reduce((s, x) => s + x.pts, 0);
-  const mult2 = lands.some(x => x.def.mult2);
-  const echo = lands.some(x => x.def.echo);
+  const mult2 = lands.some(x => isLandMult2(x.lid, x.lv));
+  const echo = lands.some(x => isLandEcho(x.lid, x.lv));
   const totalPts = mult2 ? sub * 2 : sub;
   return { basePts, bonuses, mult2, echo, totalPts };
 }
@@ -1414,20 +1521,26 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
   const nbs = getNeighborsForFootprint(defId, r0, c0, rot, ignoreUid);
   const fx = [];
 
+  const footBonuses = item.bonuses.filter(b => b.kind === 'land' && b.name.includes('级)'));
+  const otherBonuses = item.bonuses.filter(b => !(b.kind === 'land' && b.name.includes('级)')));
+  for (const fb of footBonuses) {
+    const tLbl = TAG_META[fb.tag] ? `${TAG_META[fb.tag].label} ` : '';
+    fx.push(`脚下${tLbl}${fb.name} +${fb.pts}`);
+  }
   if (defId === 'water_mkt' || defId === 'great_tree') {
     const tKey = defId === 'water_mkt' ? 'water' : 'plant';
     const per = defId === 'water_mkt' ? 2 : 3;
-    fx.push(`连通 ${item.bonuses.length} 格 ${TAG_META[tKey].label} +${item.bonuses.length * per}`);
+    fx.push(`连通 ${otherBonuses.length} 格 ${TAG_META[tKey].label} +${otherBonuses.length * per}`);
   } else if (defId === 'windmill') {
-    fx.push(`四周 ${item.bonuses.length} 面无遮挡留空 +${item.bonuses.length * 4}`);
+    fx.push(`四周 ${otherBonuses.length} 面无遮挡留空 +${otherBonuses.length * 4}`);
   } else {
-    for (const b of item.bonuses) {
+    for (const b of otherBonuses) {
       const tLbl = TAG_META[b.tag] ? `${TAG_META[b.tag].label} ` : '';
       fx.push(`${tLbl}${b.name} +${b.pts}`);
     }
   }
-  if (item.mult2) fx.push('脚下石砌高台 ×2');
-  if (item.echo) fx.push('脚下青石旺铺地 触发 2 次');
+  if (item.mult2) fx.push('脚下3级突变神格 得分 ×2');
+  if (item.echo) fx.push('脚下3级灵泉涌池 触发 2 次');
 
   // Outgoing triggers from candidate -> neighbors
   if (def.pullNeighborTag) {
@@ -1480,7 +1593,7 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
 
 function hasTagNearBld(b, tag) {
   if (getFootprintLandCells(b.defId, b.r, b.c, b.rot).some(x => x.def.tags.includes(tag))) return true;
-  return getOrthogonalNeighbors(b).some(nb => bldHasTag(nb, tag));
+  return getOrthogonalTagSources(b.defId, b.r, b.c, b.rot, tag, b.uid).length > 0;
 }
 
 function collectPreviewLinks() {
@@ -1615,8 +1728,8 @@ function simulateChain() {
       const badges = [];
       if (job.isBurst) badges.push('满额触发');
       else if (job.fromUid) badges.push('额外触发');
-      if (job.isEcho) badges.push('旺铺第2次');
-      if (brk.mult2) badges.push('高台×2');
+      if (job.isEcho) badges.push('灵泉第2次');
+      if (brk.mult2) badges.push('3级神格×2');
       events.push({
         step: events.length + 1, uid: b.uid, fromUid: job.fromUid,
         basePts: brk.basePts, bonuses: brk.bonuses, mult2: brk.mult2, pts: brk.totalPts,
@@ -1656,18 +1769,47 @@ function rollBuildingDraft(completedStage) {
   return picks;
 }
 
+function makeOrchardPatchOption(sh, cellLands) {
+  const counts = {};
+  for (const lid of cellLands) counts[lid] = (counts[lid] || 0) + 1;
+  const tags = Object.keys(counts);
+  const parts = tags.map(t => `${counts[t]}格${TAG_META[t].label}`).join(' + ');
+  const isPure = tags.length === 1;
+  const title = isPure
+    ? `纯色 · ${LAND_DEFS[tags[0]].name}`
+    : `果园双拼 · ${tags.map(t => t === 'water' ? '水' : (t === 'plant' ? '草' : '街')).join('')}地皮`;
+  const mutNotes = tags.map(t => isLandEcho(t, 3) ? `${TAG_META[t].label}满3级变触发 2 次` : `${TAG_META[t].label}满3级变得分 ×2`).join('；');
+  return {
+    landId: cellLands[0],
+    cellLands,
+    tags,
+    title,
+    mixSummary: parts,
+    desc: `${parts}（同色叠盖：1级 +2 → 2级 +5 → ${mutNotes}）`,
+    shapeKey: sh.key,
+    shapeName: sh.name,
+    cells: sh.cells
+  };
+}
+
 function rollLandDraft() {
-  const lIds = ['water', 'plant', 'marsh', 'market', 'high'];
-  const picks = [], used = new Set();
+  const elems = ['water', 'plant', 'town'];
+  const picks = [], usedSig = new Set();
+  // Slots 0 & 1: 2-color mixed Orchard puzzle patches; Slot 2: 1 pure-color patch for focused Lv.3 rush!
   let guard = 0;
-  while (picks.length < 3 && guard < 50) {
+  while (picks.length < 3 && guard < 60) {
     guard++;
-    const lid = lIds[Math.floor(Math.random() * lIds.length)];
     const sh = PATCH_SHAPES[Math.floor(Math.random() * PATCH_SHAPES.length)];
-    if (used.has(lid) && guard < 25) continue;
-    if (!hasAnyValidPatchPlacement(sh.cells)) continue;
-    used.add(lid);
-    picks.push({ landId: lid, shapeKey: sh.key, shapeName: sh.name, cells: sh.cells });
+    const wantPure = picks.length === 2;
+    const primary = elems[(picks.length + Math.floor(Math.random() * 3)) % 3];
+    let secondary = elems[(elems.indexOf(primary) + 1 + Math.floor(Math.random() * 2)) % 3];
+    const n = sh.cells.length;
+    const cellLands = sh.cells.map((_, idx) => (wantPure || idx < Math.ceil(n * 0.6)) ? primary : secondary);
+    const sig = `${sh.key}:${cellLands.join(',')}`;
+    if (usedSig.has(sig)) continue;
+    if (!hasAnyValidPatchPlacement(sh.cells, cellLands)) continue;
+    usedSig.add(sig);
+    picks.push(makeOrchardPatchOption(sh, cellLands));
   }
   return picks;
 }
@@ -1717,7 +1859,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { pick_starter: '开局选底盘', prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.16)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.17)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -1938,6 +2080,9 @@ function initAssetsD3() {
   D3.mats.orbOff = new THREE.MeshStandardMaterial({ color: linCol(0x334155), roughness: 0.6 });
   D3.mats.orbOn = new THREE.MeshStandardMaterial({ color: linCol(0xfef08a), emissive: linCol(0xf59e0b), emissiveIntensity: 1.4, roughness: 0.15 });
   D3.mats.edgeOk = new THREE.LineBasicMaterial({ color: linCol(0x4ade80) });
+  D3.mats.edgeUpgrade = new THREE.LineBasicMaterial({ color: linCol(0xfacc15) });
+  D3.mats.edgeMutate = new THREE.LineBasicMaterial({ color: linCol(0xe879f9) });
+  D3.mats.edgeWarn = new THREE.LineBasicMaterial({ color: linCol(0xfb923c) });
   D3.mats.edgePush = new THREE.LineBasicMaterial({ color: linCol(0x38bdf8) });
   D3.mats.edgeBad = new THREE.LineBasicMaterial({ color: linCol(0xf87171) });
   D3.mats.edgeSubtle = new THREE.LineBasicMaterial({ color: linCol(0x64748b), transparent: true, opacity: 0.45 });
@@ -1980,14 +2125,18 @@ function makeRecessedWaterBasin(w, d, rimH, bankThick, shoreMat, withRocks, isGh
   return g;
 }
 
-// 3A Seamless Connected Water Grid (merges all water buildings + water lands + valid hovered drag ghost!)
+// 3A Seamless Connected Water Grid (merges all water buildings + water lands + live Orchard multi-color hover preview!)
 function computeLiveWaterGrid3D() {
   const effLand = Array.from({ length: GRID_N }, (_, r) => G.land[r].slice());
+  const effLv = Array.from({ length: GRID_N }, (_, r) => Array.from({ length: GRID_N }, (__, c) => getLandLevel(r, c)));
   if (G.phase === 'place_land' && G.selPatch && G.hoverRC) {
     const pChk = canPlacePatch(G.selPatch.cells, G.hoverRC[0], G.hoverRC[1], G.rot);
     if (pChk.ok) {
-      for (const [pr, pc] of (pChk.pushedCells || [])) effLand[pr][pc] = 'plain';
-      for (const [pr, pc] of pChk.cells) effLand[pr][pc] = G.selPatch.landId;
+      for (const [pr, pc] of (pChk.pushedCells || [])) { effLand[pr][pc] = 'plain'; effLv[pr][pc] = 1; }
+      for (const [pr, pc, nLv, cLid] of (pChk.upgrades || [])) {
+        effLand[pr][pc] = cLid || G.selPatch.landId;
+        effLv[pr][pc] = nLv || 1;
+      }
     }
   }
 
@@ -2009,23 +2158,24 @@ function computeLiveWaterGrid3D() {
   const grid = Array.from({ length: GRID_N }, () => Array(GRID_N).fill(null));
   for (let r = 0; r < GRID_N; r++) {
     for (let c = 0; c < GRID_N; c++) {
-      const lid = effLand[r][c];
+      const lid = effLand[r][c], lv = effLv[r][c] || 1;
       if (!lid) continue;
-      const isWLand = (lid === 'water' || lid === 'marsh');
+      const isWLand = (lid === 'water');
       const bInfo = occ[r][c];
       const bDefId = bInfo ? bInfo.defId : null;
       const isWBld = bDefId ? WATER_BLD_SET.has(bDefId) : false;
       if (!isWLand && !isWBld) continue;
       grid[r][c] = {
-        elev: lid === 'high' ? 0.12 : 0,
-        mossy: (lid === 'marsh' || bDefId === 'lotus' || bDefId === 'pavilion'),
+        elev: isLandMult2(lid, lv) ? 0.12 : 0,
+        mossy: (bDefId === 'lotus' || bDefId === 'pavilion'),
         lid,
+        lv,
         bldDefId: bDefId,
         needsDryPier: !!(isWLand && bDefId && !isWBld)
       };
     }
   }
-  return { grid, effLand };
+  return { grid, effLand, effLv };
 }
 
 function makeWorldUvWaterPlane3D(sw, sd, cellX, cellZ, scx, scz, surfY, surfMat) {
@@ -2107,17 +2257,17 @@ function buildConnectedWaterCell3D(r, c, cellX, cellZ, waterGrid) {
         rk.scale.y = 0.62; rk.position.set(sx, rimTopY + 0.02, sz); g.add(rk);
       }
     }
-    // Subtle cyan/jade curb marker when a water building sits on top of special water/marsh terrain
-    if (wInfo.lid === 'water' || wInfo.lid === 'marsh') {
-      const ringMat = wInfo.lid === 'marsh' ? D3.mats.lawnPad : D3.mats.shoalInlay;
+    // Curb marker when a water building sits on top of Lv.1~3 water terrain (purple-gold finials if Lv.3 mutated!)
+    if (wInfo.lid === 'water') {
+      const ringMat = wInfo.lv >= 3 ? D3.mats.echoInlay : (wInfo.lv === 2 ? D3.mats.gold : D3.mats.shoalInlay);
       for (const [sx, sz] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) {
-        const mk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.11), ringMat);
-        mk.position.set(sx, rimTopY + 0.014, sz); g.add(mk);
+        const mk = new THREE.Mesh(new THREE.BoxGeometry(0.12, wInfo.lv >= 3 ? 0.045 : 0.025, 0.12), ringMat);
+        mk.position.set(sx, rimTopY + 0.018, sz); g.add(mk);
       }
     }
   }
 
-  // 5. Waterfall lip + Unoccupied Shallow Ford Stepping Stones (浅水洼地) & Boardwalk Planks (湿地花坪)
+  // 5. Waterfall lip + Lv.1->Lv.2->Lv.3(Mutated 2x Echo!) Unoccupied Water Shoal Visual Evolution
   for (const [cond, wx, wz, rotY] of [[lowerW(r-1,c),0,-OUT-0.01,Math.PI],[lowerW(r+1,c),0,OUT+0.01,0],[lowerW(r,c-1),-OUT-0.01,0,-Math.PI/2],[lowerW(r,c+1),OUT+0.01,0,Math.PI/2]]) {
     if (cond) {
       const wf = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.16), surfMat);
@@ -2125,22 +2275,30 @@ function buildConnectedWaterCell3D(r, c, cellX, cellZ, waterGrid) {
     }
   }
   if (isEmptyShoal && wInfo.lid === 'water') {
-    // 3 flat stepping stones (踏脚汀步石) signaling "shallow empty ford — place buildings right here!"
-    for (const [tx, tz, rx, rz] of [[-0.19, -0.14, 0.13, 0.10], [0.01, 0.01, 0.16, 0.13], [0.21, 0.15, 0.12, 0.10]]) {
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(rx, rx * 1.08, 0.032, 8), D3.mats.stepStone);
-      st.scale.set(1, 1, rz / rx);
-      st.position.set(tx, surfY + 0.012, tz);
-      st.receiveShadow = true; g.add(st);
-    }
-  } else if (isEmptyShoal && wInfo.lid === 'marsh') {
-    // Flat 3-plank cedar boardwalk pad (湿地踏脚木栈板) + tiny outer corner clovers (distinct from vertical 荷塘!)
-    for (const pz of [-0.15, 0, 0.15]) {
-      const plk = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.026, 0.105), D3.mats.wood);
-      plk.position.set(0, surfY + 0.013, pz); plk.receiveShadow = true; g.add(plk);
-    }
-    for (const [cx0, cz0] of [[-0.33, -0.31], [0.33, 0.31]]) {
-      const tf = new THREE.Mesh(new THREE.SphereGeometry(0.068, 7, 6), D3.mats.leaf);
-      tf.scale.y = 0.55; tf.position.set(cx0, rimTopY + 0.01, cz0); g.add(tf);
+    if (wInfo.lv >= 3) {
+      // Lv.3 Mutated 灵泉涌池 (触发 2 次): Glowing electric-purple & gold twin-ring echo totem floating on crystal spring!
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.31, 0.026, 16), D3.mats.stepStone);
+      plinth.position.set(0, surfY + 0.008, 0); g.add(plinth);
+      for (const ox of [-0.11, 0.11]) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.085, 0.145, 16), D3.mats.echoInlay);
+        ring.rotation.x = -Math.PI / 2; ring.position.set(ox, surfY + 0.024, 0); g.add(ring);
+      }
+      for (const [sx, sz] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.04, 0.095), D3.mats.gold);
+        st.position.set(sx, rimTopY + 0.02, sz); g.add(st);
+      }
+    } else {
+      // Lv.1 (浅水洼地 +2) & Lv.2 (深泉水阶 +5): 3 flat stepping stones + Lv.2 golden fountain ring
+      for (const [tx, tz, rx, rz] of [[-0.19, -0.14, 0.13, 0.10], [0.01, 0.01, 0.16, 0.13], [0.21, 0.15, 0.12, 0.10]]) {
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(rx, rx * 1.08, 0.032, 8), D3.mats.stepStone);
+        st.scale.set(1, 1, rz / rx);
+        st.position.set(tx, surfY + 0.012, tz);
+        st.receiveShadow = true; g.add(st);
+      }
+      if (wInfo.lv === 2) {
+        const fRing = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.30, 18), D3.mats.shoalInlay);
+        fRing.rotation.x = -Math.PI / 2; fRing.position.set(0, surfY + 0.018, 0); g.add(fRing);
+      }
     }
   }
   if (wInfo.needsDryPier) {
@@ -2605,65 +2763,66 @@ function makePocketFrame3D(activeHit) {
   return g;
 }
 
-function buildLandTile3D(lid, isPlacingLand, touchesUnlocked) {
+function buildLandTile3D(lid, isPlacingLand, touchesUnlocked, lv) {
   if (!lid) {
     const m = new THREE.Mesh(D3.geoms.slot, (isPlacingLand && touchesUnlocked) ? D3.mats.lockedCand : D3.mats.locked);
     m.position.y = -0.02; m.receiveShadow = true;
     return m;
   }
-  if (lid === 'water' || lid === 'marsh') {
-    const basin = makeRecessedWaterBasin(0.98, 0.98, 0.11, 0.075, lid === 'marsh' ? D3.mats.mossShore : D3.mats.shoalRim, false, false);
+  const curLv = lv || 1;
+  if (lid === 'water') {
+    const basin = makeRecessedWaterBasin(0.98, 0.98, 0.11, 0.075, D3.mats.shoalRim, false, false);
     basin.position.y = -0.01;
     return basin;
   }
-  const isHigh = lid === 'high';
-  const mat = lid === 'plant' ? D3.mats.landPlant : (lid === 'market' ? D3.mats.landMarket : (isHigh ? D3.mats.landHigh : D3.mats.plain));
+  const isHigh = isLandMult2(lid, curLv);
+  const mat = lid === 'plant'
+    ? D3.mats.landPlant
+    : (lid === 'town' ? D3.mats.landMarket : D3.mats.plain);
   const mesh = new THREE.Mesh(isHigh ? D3.geoms.highTile : D3.geoms.tile, mat);
   mesh.position.y = isHigh ? 0.08 : 0.02;
   mesh.receiveShadow = true; mesh.castShadow = true;
-  mesh.add(new THREE.LineSegments(isHigh ? D3.geoms.highEdge : D3.geoms.tileEdge, lid === 'plain' ? D3.mats.edgeSubtle : D3.mats.edgeOk));
+  mesh.add(new THREE.LineSegments(isHigh ? D3.geoms.highEdge : D3.geoms.tileEdge, lid === 'plain' ? D3.mats.edgeSubtle : (curLv >= 3 ? D3.mats.edgeUpgrade : D3.mats.edgeOk)));
 
   if (lid === 'plain') {
-    // Subtle inner landing pad square so plain slots read clearly as empty buildable sockets
     const pad = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.012, 0.72), D3.mats.slotPad);
     pad.position.y = 0.092; pad.receiveShadow = true; mesh.add(pad);
-  } else if (lid === 'plant') {
-    // Flat clover lawn center pad + low corner hedge trims + tiny flat corner wildflowers (0 vertical tree confusion!)
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.014, 0.74), D3.mats.lawnPad);
-    pad.position.y = 0.093; pad.receiveShadow = true; mesh.add(pad);
-    for (const [tx, tz, fc] of [[-0.35, -0.35, true], [0.35, 0.35, true], [-0.35, 0.35, false], [0.35, -0.35, false]]) {
-      const tuft = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.14), D3.mats.leaf);
-      tuft.position.set(tx, 0.105, tz); mesh.add(tuft);
-      if (fc) {
-        const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.02, 6), D3.mats.wall);
-        fl.position.set(tx * 0.84, 0.118, tz * 0.84); mesh.add(fl);
-      }
-    }
-  } else if (lid === 'market') {
-    // Paved courtyard slab inlaid with glowing electric-purple & gold twin "2x Echo" rings (青石旺铺地 · 触发2次)
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.016, 0.76), D3.mats.plazaSlab);
-    slab.position.y = 0.094; slab.receiveShadow = true; mesh.add(slab);
-    for (const ox of [-0.13, 0.13]) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.095, 0.155, 16), D3.mats.echoInlay);
-      ring.rotation.x = -Math.PI / 2; ring.position.set(ox, 0.106, 0); mesh.add(ring);
-    }
-    for (const [cx0, cz0] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
-      const stud = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.024, 0.09), D3.mats.gold);
-      stud.position.set(cx0, 0.102, cz0); mesh.add(stud);
-    }
-  } else if (lid === 'high') {
-    // Two-tier stepped stone pedestal skirt + corner bollards + inlaid crimson "X2" cross emblem (石砌高台 · 得分×2)
+  } else if (isHigh) {
+    // Lv.3 Mutated ×2 High Pedestal (古木灵台 [plant] or 鎏金旺铺 [town]): elevated stone skirt + crimson X2 cross!
     const skirt = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.11, 1.04), D3.mats.stone);
     skirt.position.y = -0.09; skirt.receiveShadow = true; mesh.add(skirt);
-    const topSlab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.016, 0.76), D3.mats.wall);
+    const topSlab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.018, 0.76), lid === 'plant' ? D3.mats.lawnPad : D3.mats.wall);
     topSlab.position.y = 0.154; topSlab.receiveShadow = true; mesh.add(topSlab);
     for (const rotZ of [Math.PI / 4, -Math.PI / 4]) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.018, 0.11), D3.mats.multInlay);
-      bar.rotation.y = rotZ; bar.position.y = 0.162; mesh.add(bar);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.020, 0.11), D3.mats.multInlay);
+      bar.rotation.y = rotZ; bar.position.y = 0.163; mesh.add(bar);
     }
-    for (const [cx0, cz0] of [[-0.41, -0.41], [0.41, -0.41], [-0.41, 0.41], [0.41, 0.41]]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.11), D3.mats.stone);
-      post.position.set(cx0, 0.168, cz0); mesh.add(post);
+    const postMat = lid === 'plant' ? D3.mats.leaf : D3.mats.gold;
+    for (const [cx0, cz0] of [[-0.40, -0.40], [0.40, -0.40], [-0.40, 0.40], [0.40, 0.40]]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.11), postMat);
+      post.position.set(cx0, 0.172, cz0); mesh.add(post);
+    }
+  } else if (lid === 'plant') {
+    // Lv.1 绿荫草地 (+2) -> Lv.2 繁花沃土 (+5)
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.74, curLv >= 2 ? 0.028 : 0.014, 0.74), D3.mats.lawnPad);
+    pad.position.y = curLv >= 2 ? 0.10 : 0.093; pad.receiveShadow = true; mesh.add(pad);
+    for (const [tx, tz, fc] of [[-0.35, -0.35, true], [0.35, 0.35, true], [-0.35, 0.35, curLv >= 2], [0.35, -0.35, curLv >= 2]]) {
+      const tuft = new THREE.Mesh(new THREE.BoxGeometry(0.15, curLv >= 2 ? 0.052 : 0.036, 0.15), D3.mats.leaf);
+      tuft.position.set(tx, curLv >= 2 ? 0.112 : 0.105, tz); mesh.add(tuft);
+      if (fc) {
+        const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.024, 6), curLv >= 2 ? D3.mats.pink : D3.mats.wall);
+        fl.position.set(tx * 0.84, curLv >= 2 ? 0.138 : 0.118, tz * 0.84); mesh.add(fl);
+      }
+    }
+  } else if (lid === 'town') {
+    // Lv.1 青石街地 (+2) -> Lv.2 锦绣坊市 (+5)
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(0.74, curLv >= 2 ? 0.028 : 0.015, 0.74), D3.mats.plazaSlab);
+    slab.position.y = curLv >= 2 ? 0.10 : 0.094; slab.receiveShadow = true; mesh.add(slab);
+    const innerTile = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.012, 0.50), D3.mats.stone);
+    innerTile.position.y = curLv >= 2 ? 0.116 : 0.103; innerTile.receiveShadow = true; mesh.add(innerTile);
+    for (const [cx0, cz0] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
+      const stud = new THREE.Mesh(new THREE.BoxGeometry(0.09, curLv >= 2 ? 0.042 : 0.022, 0.09), curLv >= 2 ? D3.mats.gold : D3.mats.stone);
+      stud.position.set(cx0, curLv >= 2 ? 0.112 : 0.101, cz0); mesh.add(stud);
     }
   }
   return mesh;
@@ -2674,12 +2833,13 @@ function rebuildLandAndWaterLayer3D() {
   D3.pickables = [];
   D3.landMeshes.clear();
   const placingLand = G.phase === 'place_land';
-  const { grid: waterGrid, effLand } = computeLiveWaterGrid3D();
+  const { grid: waterGrid, effLand, effLv } = computeLiveWaterGrid3D();
 
   for (let r = 0; r < GRID_N; r++) {
     for (let c = 0; c < GRID_N; c++) {
       const [x, z] = rcToXZ(r, c);
       const lid = effLand[r][c];
+      const lv = (effLv && effLv[r] && effLv[r][c]) || 1;
       let touches = false;
       if (!lid && placingLand) {
         for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
@@ -2690,13 +2850,12 @@ function rebuildLandAndWaterLayer3D() {
       const holder = new THREE.Group();
       holder.position.set(x, 0, z);
       if (waterGrid[r][c]) holder.add(buildConnectedWaterCell3D(r, c, x, z, waterGrid));
-      else holder.add(buildLandTile3D(lid, placingLand, touches));
-      const lv = getLandLevel(r, c);
-      if (lv >= 2) {
-        const py = lid === 'high' ? 0.25 : 0.17;
-        for (let k = 0; k < lv - 1; k++) {
-          const pip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 7), D3.mats.gold);
-          pip.position.set(0.33 - k * 0.14, py, -0.33);
+      else holder.add(buildLandTile3D(lid, placingLand, touches, lv));
+      if (lid && lid !== 'plain' && lv >= 2) {
+        const py = isLandMult2(lid, lv) ? 0.255 : 0.165;
+        for (let k = 0; k < lv; k++) {
+          const pip = new THREE.Mesh(new THREE.SphereGeometry(lv >= 3 ? 0.058 : 0.050, 8, 7), D3.mats.gold);
+          pip.position.set(0.35 - k * 0.13, py, -0.35);
           holder.add(pip);
         }
       }
@@ -2752,7 +2911,7 @@ function rebuildBoard3D() {
         : !!(tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter)));
       const [tx, tz] = rcToXZ(ar.toR, ar.toC);
       const tf = makeTargetFrame3D(validHit);
-      tf.position.set(tx, G.land[ar.toR][ar.toC] === 'high' ? 0.25 : 0.13, tz);
+      tf.position.set(tx, isLandMult2(G.land[ar.toR][ar.toC], getLandLevel(ar.toR, ar.toC)) ? 0.25 : 0.13, tz);
       D3.linkGroup.add(tf);
     }
     const pk = getBldPocketCell(b.defId, b.r, b.c, b.rot);
@@ -2760,7 +2919,7 @@ function rebuildBoard3D() {
       const tb = getPlacedAt(pk[0], pk[1], b.uid);
       const [tx, tz] = rcToXZ(pk[0], pk[1]);
       const pf = makePocketFrame3D(!!tb);
-      pf.position.set(tx, G.land[pk[0]][pk[1]] === 'high' ? 0.25 : 0.135, tz);
+      pf.position.set(tx, isLandMult2(G.land[pk[0]][pk[1]], getLandLevel(pk[0], pk[1])) ? 0.25 : 0.135, tz);
       D3.linkGroup.add(pf);
     }
   }
@@ -2812,17 +2971,29 @@ function rebuildGhost3D() {
 
   if (G.phase === 'place_land' && G.selPatch) {
     const chk = canPlacePatch(G.selPatch.cells, r0, c0, G.rot);
-    for (const [r, c] of getPatchWorldCells(G.selPatch.cells, r0, c0, G.rot)) {
+    const pCells = getPatchWorldCells(G.selPatch.cells, r0, c0, G.rot);
+    for (let i = 0; i < pCells.length; i++) {
+      const [r, c] = pCells[i];
       if (r < 0 || r >= GRID_N || c < 0 || c >= GRID_N) continue;
       const [x, z] = rcToXZ(r, c);
+      const cLid = (G.selPatch.cellLands && G.selPatch.cellLands[i]) || G.selPatch.landId;
       if (chk.ok) {
-        const wire = new THREE.LineSegments(D3.geoms.tileEdge, D3.mats.edgeOk);
-        wire.position.set(x, 0.15, z);
+        const up = chk.upgrades && chk.upgrades[i];
+        const op = up ? up[4] : 'new';
+        const eMat = op === 'mutate' ? D3.mats.edgeMutate : (op === 'upgrade' ? D3.mats.edgeUpgrade : (op === 'reset' ? D3.mats.edgeWarn : D3.mats.edgeOk));
+        const wy = (up && isLandMult2(cLid, up[2])) ? 0.26 : 0.16;
+        const wire = new THREE.LineSegments(D3.geoms.tileEdge, eMat);
+        wire.position.set(x, wy, z);
         D3.ghostGroup.add(wire);
+        if (op === 'mutate' || op === 'upgrade') {
+          const tf = makeTargetFrame3D(op === 'mutate');
+          tf.position.set(x, wy + 0.03, z);
+          D3.ghostGroup.add(tf);
+        }
       } else {
         const grp = new THREE.Group();
         grp.position.set(x, 0.18, z);
-        grp.add(buildLandTile3D(G.selPatch.landId, false, false));
+        grp.add(buildLandTile3D(cLid, false, false, 1));
         const wire = new THREE.LineSegments(D3.geoms.tileEdge, D3.mats.edgeBad);
         wire.position.y = 0.05; grp.add(wire);
         D3.ghostGroup.add(grp);
@@ -2844,7 +3015,7 @@ function rebuildGhost3D() {
     const chk = canPlaceBuilding(G.drag.defId, r0, c0, G.rot, ignoreUid);
     const [x, z] = rcToXZ(r0, c0);
     const isWBld = WATER_BLD_SET.has(G.drag.defId);
-    const onHigh = chk.ok && chk.cells.some(([cr, cc]) => G.land[cr] && G.land[cr][cc] === 'high');
+    const onHigh = chk.ok && chk.cells.some(([cr, cc]) => G.land[cr] && isLandMult2(G.land[cr][cc], getLandLevel(cr, cc)));
     const grp = buildBldMesh3D(G.drag.defId, G.rot, null, true, { bloom: true, lit: true, standaloneBasin: !chk.ok });
     grp.position.set(x, chk.ok ? (onHigh ? 0.12 : (isWBld ? 0 : 0.06)) : 0.22, z);
     D3.ghostGroup.add(grp);
@@ -3303,15 +3474,25 @@ function finishLandTileDrag(clientX, clientY) {
 
 function handleLandPlacementClick(r, c) {
   if (G.phase !== 'place_land' || !G.selPatch) return;
-  const chk = canPlacePatch(G.selPatch.cells, r, c, G.rot, G.selPatch.landId);
+  const lids = G.selPatch.cellLands || G.selPatch.landId;
+  const chk = canPlacePatch(G.selPatch.cells, r, c, G.rot, lids);
   if (!chk.ok) { updateConnBar(chk.reason); return; }
   LAND_OVERLAY_API.apply(chk);
-  const tagNote = chk.overlapCount > 0 && chk.mode === 'displace' ? '·内圈置换外扩' : '';
-  G.pickLog.push(`扩地+${LAND_DEFS[G.selPatch.landId].name}(${G.selPatch.shapeName}${tagNote})`);
-  playToneD3(7, true);
+  const notes = [];
+  if (chk.mutateCount > 0) notes.push(`突变×${chk.mutateCount}`);
+  if (chk.matchCount > chk.mutateCount) notes.push(`叠升×${chk.matchCount - chk.mutateCount}`);
+  if (chk.newCellsCount > 0) notes.push(`扩+${chk.newCellsCount}格`);
+  const pTitle = G.selPatch.title || LAND_DEFS[G.selPatch.landId].name;
+  G.pickLog.push(`地皮+${pTitle}(${G.selPatch.shapeName}${notes.length ? '·' + notes.join('/') : ''})`);
+  playToneD3(chk.mutateCount > 0 ? 9 : 7, true);
+  if (chk.mutateCount > 0 && typeof D3 !== 'undefined' && D3.cam) D3.cam.shake = 0.09;
+  const mutCells = (chk.upgrades || []).filter(u => u[4] === 'mutate');
   G.selPatch = null;
   startStage(G.stage + 1);
   renderAll();
+  for (const [mr, mc, , mlid] of mutCells) {
+    flashCell3D(mr, mc, isLandEcho(mlid, 3) ? 0xc084fc : 0xfe5f55);
+  }
 }
 
 // 5A: Three-Beat Settlement Animation (Beat 1: Unit flashes basePts -> Beat 2: Neighbor bonus chips fly in -> Beat 3: Arc into top Total Score)
@@ -3575,12 +3756,19 @@ function makeStarterBaseMiniHtml(tiles) {
   return html + '</div>';
 }
 
-function makeShapeMiniHtml(cells, colorHex) {
+function makeShapeMiniHtml(cells, colorOrLands) {
   const maxR = Math.max(...cells.map(x => x[0])), maxC = Math.max(...cells.map(x => x[1]));
-  const set = new Set(cells.map(x => `${x[0]},${x[1]}`));
-  let html = `<div class="mini-shape" style="grid-template-columns:repeat(${maxC + 1},11px)">`;
+  const colMap = new Map();
+  cells.forEach(([r, c], idx) => {
+    const hex = Array.isArray(colorOrLands)
+      ? ((LAND_DEFS[colorOrLands[idx]] && LAND_DEFS[colorOrLands[idx]].topHex) || '#38bdf8')
+      : colorOrLands;
+    colMap.set(`${r},${c}`, hex);
+  });
+  let html = `<div class="mini-shape" style="grid-template-columns:repeat(${maxC + 1},12px)">`;
   for (let r = 0; r <= maxR; r++) for (let c = 0; c <= maxC; c++) {
-    html += `<div class="mini-cell" style="background:${set.has(`${r},${c}`) ? colorHex : 'rgba(255,255,255,0.08)'}"></div>`;
+    const bg = colMap.get(`${r},${c}`) || 'rgba(255,255,255,0.08)';
+    html += `<div class="mini-cell" style="width:12px;height:12px;background:${bg}"></div>`;
   }
   return html + '</div>';
 }
@@ -3611,7 +3799,7 @@ function renderHUD() {
   document.getElementById('playsPill').textContent = `本关已放：${G.playsUsed} / ${G.maxPlays}`;
   const expEv = Math.max(1, G.cfg.expandEvery);
   const remExp = expEv - ((G.stage - 1) % expEv);
-  document.getElementById('expandPill').textContent = remExp === 1 ? '本关过关即扩地' : `扩地：再过 ${remExp} 关`;
+  document.getElementById('expandPill').textContent = expEv === 1 ? '每关过关拼图叠地' : (remExp === 1 ? '本关过关即扩地' : `扩地：再过 ${remExp} 关`);
   document.getElementById('landPill').textContent = `空地：${countUnlockedLand()} 格`;
 
   document.getElementById('drawCount').textContent = G.drawPile.length;
@@ -3630,11 +3818,11 @@ function renderHUD() {
         : `第 ${G.playsUsed + 1}/${G.maxPlays} 手：从下方 3 张中拖 1 张上棋盘，其余 2 张自动换掉`;
     }
   } else if (G.phase === 'settling') banner.textContent = '结算拆账中：先基础分 → 邻格附加分飞入 → 汇入总分';
-  else if (G.phase === 'pick_bld') banner.textContent = '过关：选 1 张新建筑加入永久牌库（或跳过精简牌库）';
-  else if (G.phase === 'pick_land') banner.textContent = '扩地：选 1 块异形地皮';
-  else if (G.phase === 'place_land') banner.textContent = '扩地：可贴外圈绿边，或直接放进内圈普通空地上（被占空地自动外推，0亏格）';
+  else if (G.phase === 'pick_bld') banner.textContent = '过关第1步：选 1 张新建筑加入永久牌库（或跳过精简牌库）';
+  else if (G.phase === 'pick_land') banner.textContent = '过关第2步：选 1 块果园拼图地皮（同色叠盖升 2 级 +5 → 满 3 级突变为 ×2 或 2 次！）';
+  else if (G.phase === 'place_land') banner.textContent = '果园叠地：金框=同色升级，紫框=满3级突变神格，绿框=外扩新地（R/右键旋转对色）';
   else if (G.phase === 'failed') banner.textContent = '未达标：可在窗口内选「调整当前布局重算」或重开本关';
-  else if (G.phase === 'won') banner.textContent = '通关 8 关胜利！可继续无尽扩地';
+  else if (G.phase === 'won') banner.textContent = '通关 8 关胜利！可继续无尽叠地';
 
   document.getElementById('btnSettle').disabled = G.phase !== 'prep' || !G.placed.length;
   document.getElementById('btnUndo').disabled = G.phase !== 'prep' || !G.history.length;
@@ -3646,14 +3834,18 @@ function renderHUD() {
     moveLandBtn.classList.toggle('dark-act', G.landEditMode);
   }
 
-  const owned = getOwnedSpecialLandIds();
+  const tiers = getOwnedSpecialLandTiers();
   const bar = document.getElementById('ownedLands');
-  if (!owned.length) { bar.className = 'owned-lands'; bar.innerHTML = ''; }
+  if (!tiers.length) { bar.className = 'owned-lands'; bar.innerHTML = ''; }
   else {
     bar.className = 'owned-lands show';
-    bar.innerHTML = owned.map(lid => {
-      const ld = LAND_DEFS[lid];
-      return `<span class="ll-chip"><b>${ld.name}</b>${renderTagPills(ld.tags)}<span>${colorizeTagText(ld.desc)}</span></span>`;
+    bar.innerHTML = tiers.map(t => {
+      const ld = LAND_DEFS[t.lid];
+      const sName = getLandStageName(t.lid, t.lv);
+      const shortFx = t.lv >= 3
+        ? (isLandEcho(t.lid, 3) ? '+5 且触发 2 次' : '+5 且得分 ×2')
+        : `+${getLandCellBonusPts(t.lid, t.lv)}`;
+      return `<span class="ll-chip"><b>${sName}(${t.lv}级)×${t.count}</b>${renderTagPills(ld.tags)}<span>${colorizeTagText(shortFx)}</span></span>`;
     }).join('');
   }
 }
@@ -3866,18 +4058,28 @@ function updateConnBar(errMsg) {
   if (errMsg) { el.classList.add('active-bad'); el.innerHTML = `<span style="color:#b91c1c">${errMsg}</span>`; return; }
 
   if (G.phase === 'place_land' && G.selPatch && G.hoverRC) {
-    const ld = LAND_DEFS[G.selPatch.landId];
-    const chk = canPlacePatch(G.selPatch.cells, G.hoverRC[0], G.hoverRC[1], G.rot, G.selPatch.landId);
+    const pTitle = G.selPatch.title || LAND_DEFS[G.selPatch.landId].name;
+    const chk = canPlacePatch(G.selPatch.cells, G.hoverRC[0], G.hoverRC[1], G.rot, G.selPatch.cellLands || G.selPatch.landId);
     if (chk.ok) {
       el.classList.add('active-ok');
-      let msg = `左键确认把「${ld.name}」粘在此处（总空地净增 +${chk.cells.length} 格 · R/右键旋转）`;
+      let msg = '';
       if (chk.mode === 'displace' && chk.overlapCount > 0) {
-        msg = `内圈置换扩容：把「${ld.name}」放入此处，原 ${chk.overlapCount} 格普通空地自动外推至蓝框处（净增 +${chk.cells.length} 格，0亏损）`;
-      } else if (chk.mode === 'stack_upgrade' && chk.overlapCount > 0) {
-        const maxLv = Math.max(...chk.upgrades.map(u => u[2]));
-        msg = `同地形叠层接口：覆盖此处最高升至 Lv.${maxLv}（同种地皮加成翻倍，异种替换为 Lv.1）`;
+        msg = `内圈置换：放入「${pTitle}」，原 ${chk.overlapCount} 格普通空地自动外推至蓝框处（净增 +${chk.cells.length} 格）`;
       } else if (chk.mode === 'overwrite' && chk.overlapCount > 0) {
-        msg = `直接覆盖接口：将其中 ${chk.overlapCount} 格现有地形改写为「${ld.name}」`;
+        msg = `直接覆盖：将其中 ${chk.overlapCount} 格现有地形改写为「${pTitle}」`;
+      } else {
+        const parts = [];
+        if (chk.mutateCount > 0) {
+          const mutNames = chk.upgrades.filter(u => u[4] === 'mutate').map(u => {
+            const lid = u[3];
+            return `「${getLandStageName(lid, 3)}」(${isLandEcho(lid, 3) ? '触发 2 次' : '得分 ×2'})`;
+          });
+          parts.push(`<b>满3级质变突变 ${chk.mutateCount} 格 → ${mutNames.join('、')}</b>`);
+        }
+        if (chk.matchCount > chk.mutateCount) parts.push(`同色升2级(+5) ×${chk.matchCount - chk.mutateCount}格`);
+        if (chk.newCellsCount > 0) parts.push(`外扩新地 +${chk.newCellsCount}格`);
+        if (chk.mismatchCount > 0) parts.push(`<span style="color:#b45309">异色覆盖重置为1级 ×${chk.mismatchCount}格（可按 R 旋转对色）</span>`);
+        msg = `左键落拼图「${pTitle}」：${parts.length ? colorizeTagText(parts.join(' ｜ ')) : '转换普通空地为1级元素地'}（R/右键旋转）`;
       }
       el.innerHTML = `<span style="color:#065f46">${msg}</span>`;
     } else {
@@ -3947,8 +4149,9 @@ function updateConnBar(errMsg) {
     if (lid) {
       const ld = LAND_DEFS[lid];
       const lv = getLandLevel(r, c);
-      const lvTxt = lv > 1 ? ` <b style="color:#b45309">Lv.${lv}</b>` : '';
-      el.innerHTML = `<span><b>${ld.name}</b>${lvTxt} ${renderTagPills(ld.tags)} ${lid === 'plain' ? '空位可拖放建筑（也可点上方「挪地皮」调换地形）' : colorizeTagText(ld.desc)}</span>`;
+      const sName = getLandStageName(lid, lv);
+      const lvBadge = lid !== 'plain' ? ` <b style="color:${lv >= 3 ? '#dc2626' : '#b45309'}">${lv}级${lv >= 3 ? '·突变' : ''}</b>` : '';
+      el.innerHTML = `<span><b>${sName}</b>${lvBadge} ${renderTagPills(ld.tags)} ${lid === 'plain' ? '空位可拖放建筑（过关拼图盖上来可变为 1 级元素地）' : colorizeTagText(getLandLiveDesc(lid, lv))}</span>`;
       return;
     }
   }
@@ -4031,29 +4234,32 @@ function renderChoicePanel() {
     panel.classList.add('show', 'overlay-center');
     const cardsHtml = G.draftLands.map((p, idx) => {
       const ld = LAND_DEFS[p.landId];
+      const pTitle = p.title || ld.name;
+      const pTags = p.tags || ld.tags;
+      const pDesc = p.desc || ld.desc;
       return `<button class="pick-card" data-lidx="${idx}">
-        <div class="pick-hd"><span>${ld.name} <span style="font-size:10px;color:#64748b">${p.shapeName}</span></span>${renderTagPills(ld.tags)}</div>
-        ${makeShapeMiniHtml(p.cells, ld.topHex)}
-        <div class="pick-desc">${colorizeTagText(ld.desc)}</div>
+        <div class="pick-hd"><span>${pTitle} <span style="font-size:10px;color:#64748b">${p.shapeName}</span></span>${renderTagPills(pTags)}</div>
+        ${makeShapeMiniHtml(p.cells, p.cellLands || ld.topHex)}
+        <div class="pick-desc">${colorizeTagText(pDesc)}</div>
       </button>`;
     }).join('');
     panel.innerHTML = `<div class="choice-modal-box expand-mode">
       <div class="choice-title">
-        <span>扩地奖励 — 选 1 块异形地皮</span>
-        <span style="font-size:11px;font-weight:700;color:#065f46">可粘外圈绿边，也可直接放进内圈普通空地上自动外推（0亏格 · 可放张数 +${G.cfg.playsPerExpand}）</span>
+        <span>果园拼图叠地 — 选 1 块多格元素地皮</span>
+        <span style="font-size:11px;font-weight:700;color:#065f46">${colorizeTagText('同色叠盖：1级 +2 → 2级 +5 → 满3级突变(🌊水变触发 2 次 / 🌿植被·🏘️街区变得分 ×2)，伸出外圈即扩新格')}</span>
       </div>
       <div class="choice-cards">${cardsHtml}</div>
     </div>`;
     panel.querySelectorAll('.pick-card').forEach(b => b.addEventListener('click', () => chooseLandPatch(Number(b.dataset.lidx))));
   } else if (G.phase === 'place_land' && G.selPatch) {
     panel.classList.add('show', 'overlay-dock-top');
-    const curLd = LAND_DEFS[G.selPatch.landId];
+    const curTitle = G.selPatch.title || LAND_DEFS[G.selPatch.landId].name;
     const switchBtns = G.draftLands.map((p, idx) => {
-      const ld = LAND_DEFS[p.landId];
-      return `<button type="button" class="dock-pbtn${G.selPatch === p ? ' active' : ''}" data-lidx="${idx}">${idx + 1}. ${ld.name}(${p.shapeName})</button>`;
+      const nm = p.title || LAND_DEFS[p.landId].name;
+      return `<button type="button" class="dock-pbtn${G.selPatch === p ? ' active' : ''}" data-lidx="${idx}">${idx + 1}. ${nm}(${p.shapeName})</button>`;
     }).join('');
     panel.innerHTML = `<div class="choice-dock-bar">
-      <span>已选「${curLd.name} · ${G.selPatch.shapeName}」— 移到外圈绿边或直接放进内圈普通空地上（自动外推0亏格 · R/右键旋转）</span>
+      <span>已选「${curTitle} · ${G.selPatch.shapeName}」— 对准同色地皮叠级合成，或伸向外圈扩新格（R/右键旋转）</span>
       <div class="dock-patch-btns">
         ${switchBtns}
         <button type="button" class="dock-pbtn" id="btnBackPickLand">返回大卡重选</button>
@@ -4477,8 +4683,8 @@ function initCurveTunerUI() {
 
   const pDefs = [
     { key: 'basePlays',      title: '起始每关可放', sub: '第1关可放张数', min: 3, max: 20, step: 1 },
-    { key: 'expandEvery',    title: '扩地间隔关数', sub: '每过几关扩1次地', min: 1, max: 6, step: 1 },
-    { key: 'playsPerExpand', title: '每次扩地加放', sub: '每扩1次多放几张', min: 0, max: 5, step: 1 },
+    { key: 'expandEvery',    title: '拼图叠地间隔', sub: '每过几关拿1块地皮', min: 1, max: 6, step: 1 },
+    { key: 'playsPerExpand', title: '每次拿地加放', sub: '0.5=每2关多放1张', min: 0, max: 5, step: 0.5 },
     { key: 'maxBldTriggers', title: '单建筑触发上限', sub: '防死循环单关上限', min: 1, max: 12, step: 1 },
     { key: 'endlessGrowth',  title: '第9关后倍率', sub: '无尽关目标增长率', min: 1.05, max: 2.5, step: 0.05 }
   ];
@@ -4507,9 +4713,9 @@ function initCurveTunerUI() {
   const lmBtns = document.getElementById('landModeBtns');
   if (lmBtns) {
     const modes = [
-      { id: 'displace', label: '0亏格内圈挤出 (路线A默认)' },
-      { id: 'overwrite', label: '直接覆盖改地 (预留接口)' },
-      { id: 'stack_upgrade', label: '同地形叠级Lv.2~3 (预留接口)' }
+      { id: 'stack_upgrade', label: '果园同色叠层→3级突变 (默认)' },
+      { id: 'displace', label: '0亏格内圈挤出 (预留)' },
+      { id: 'overwrite', label: '直接覆盖改地 (预留)' }
     ];
     lmBtns.innerHTML = modes.map(m =>
       `<button type="button" class="preset-btn" data-lmode="${m.id}">${m.label}</button>`
@@ -4658,8 +4864,8 @@ function renderCurveTuner(lockedMaxY) {
   G.cfg.targets.forEach((v, i) => {
     const st = i + 1, x = stageIdxToX(i).toFixed(1), y = valToY(v, maxY).toFixed(1);
     const expCnt = Math.floor((st - 1) / expEv);
-    const estPlays = G.cfg.basePlays + expCnt * G.cfg.playsPerExpand;
-    const estLand = 16 + expCnt * 3.5;
+    const estPlays = G.cfg.basePlays + Math.floor(expCnt * G.cfg.playsPerExpand);
+    const estLand = 16 + expCnt * 2.0;
     if (G.stage === st) {
       out += `<line x1="${x}" y1="${SVG_BOX.padT}" x2="${x}" y2="${SVG_BOX.h - SVG_BOX.padB}" stroke="#fdba74" stroke-width="1.5" stroke-dasharray="3 3"/>`;
     }
