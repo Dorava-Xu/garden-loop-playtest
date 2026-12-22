@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.12)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.13)</title>
 <style>
 :root {
   color-scheme: light;
@@ -204,6 +204,7 @@ html, body {
 }
 .fly-chip.bonus-water { background: #0284c7; color: #fff; }
 .fly-chip.bonus-plant { background: #15803d; color: #fff; }
+.fly-chip.bonus-town  { background: #c2410c; color: #fff; }
 .fly-chip.bonus-high  { background: #ca8a04; color: #fff; }
 .fly-chip.pop { transform: translate(-50%, -50%) scale(1.28); }
 
@@ -453,7 +454,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.12</span>
+      <span class="badge-ver">v0.13</span>
     </div>
   </div>
 
@@ -733,6 +734,39 @@ const BLD_DEFS = {
     id: 'pavilion', name: '湖心亭', tags: ['water', 'plant', 'town'], minStage: 5, sizeText: '2×2',
     cells: [[0,0],[0,1],[1,0],[1,1]], basePts: 12, chargeNeed: 4, chargeTags: ['water', 'plant', 'town'], burstPts: 22, burstPullAll: true, arrows: [],
     desc: '基础 +12；周围建筑累计触发满 4 次时，额外触发(+22)并使周围建筑各额外触发 1 次'
+  },
+  // Direction 1: Closed-loop town->water trigger & Connected network harvesters
+  dock: {
+    id: 'dock', name: '水岸码头', tags: ['water', 'town'], minStage: 2, sizeText: '1×1',
+    cells: [[0,0]], basePts: 4, pullNeighborTag: 'water', arrows: [],
+    desc: '基础 +4；使相邻所有 🌊水 额外触发 1 次'
+  },
+  water_mkt: {
+    id: 'water_mkt', name: '游船坞', tags: ['water', 'town'], minStage: 3, sizeText: '1×1',
+    cells: [[0,0]], basePts: 3, arrows: [],
+    desc: '基础 +3；与它连通的整片水系每有 1 格 🌊水（含自身），额外 +2'
+  },
+  great_tree: {
+    id: 'great_tree', name: '古树王', tags: ['plant'], minStage: 3, sizeText: '1×1',
+    cells: [[0,0]], basePts: 3, arrows: [],
+    desc: '基础 +3；与它相连成片的每一格 🌿植被（含自身与草地），额外 +3'
+  },
+  // Direction 3: Anti-blobbing spatial puzzle cards (Open-air corner / Sandwich pair / L-shape cradle)
+  windmill: {
+    id: 'windmill', name: '风车坊', tags: ['plant', 'town'], minStage: 2, sizeText: '1×1',
+    cells: [[0,0]], basePts: 4, arrows: [],
+    desc: '基础 +4；上下左右每有 1 个没放建筑的空格（或外侧边界），额外 +4'
+  },
+  pai_arch: {
+    id: 'pai_arch', name: '双门牌坊', tags: ['town'], minStage: 3, sizeText: '1×1',
+    cells: [[0,0]], basePts: 5, sandwichPair: true,
+    arrows: [{ r: 0, c: 0, dr: -1, dc: 0 }, { r: 0, c: 0, dr: 1, dc: 0 }],
+    desc: '基础 +5；若前后箭头指着的两栋建筑带有相同属性，额外 +6 并使这两栋建筑各额外触发 1 次'
+  },
+  corner_yard: {
+    id: 'corner_yard', name: '拐角小院', tags: ['plant', 'town'], minStage: 4, sizeText: 'L型3格',
+    cells: [[0,0],[1,0],[0,1]], pocket: [1, 1], pocketPulls: 2, basePts: 8, arrows: [],
+    desc: '基础 +8；被 L 型拐角包在怀里的那 1 格建筑，额外触发 2 次'
   }
 };
 
@@ -755,6 +789,13 @@ function getBldWorldArrows(defId, r0, c0, rot) {
     const [vr, vc] = rotCoord(a.dr, a.dc, rot);
     return { fromR: r0 + or, fromC: c0 + oc, dr: vr, dc: vc, toR: r0 + or + vr, toC: c0 + oc + vc };
   });
+}
+
+function getBldPocketCell(defId, r0, c0, rot) {
+  const pk = BLD_DEFS[defId].pocket;
+  if (!pk) return null;
+  const [pr, pc] = rotCoord(pk[0], pk[1], rot);
+  return [r0 + pr, c0 + pc];
 }
 
 function getPatchWorldCells(shapeCells, r0, c0, rot) {
@@ -1030,6 +1071,64 @@ function getOrthogonalNeighbors(b) {
   return getNeighborsForFootprint(b.defId, b.r, b.c, b.rot, b.uid);
 }
 
+// BFS over orthogonally connected cells carrying a given Tag (land OR building, including live candidate footprint)
+function collectConnectedTagCells(defId, r0, c0, rot, tag, ignoreUid) {
+  const map = Array.from({ length: GRID_N }, () => Array(GRID_N).fill(null));
+  for (let r = 0; r < GRID_N; r++) {
+    for (let c = 0; c < GRID_N; c++) {
+      const lid = G.land[r][c];
+      if (lid && LAND_DEFS[lid].tags.includes(tag)) {
+        map[r][c] = { kind: 'land', r, c, name: LAND_DEFS[lid].name };
+      }
+    }
+  }
+  for (const b of G.placed) {
+    if (ignoreUid != null && b.uid === ignoreUid) continue;
+    if (!bldHasTag(b, tag)) continue;
+    for (const [br, bc] of getBldWorldCells(b.defId, b.r, b.c, b.rot)) {
+      if (br >= 0 && br < GRID_N && bc >= 0 && bc < GRID_N) {
+        map[br][bc] = { kind: 'bld', uid: b.uid, r: br, c: bc, name: BLD_DEFS[b.defId].name };
+      }
+    }
+  }
+  const seeds = getBldWorldCells(defId, r0, c0, rot);
+  if (BLD_DEFS[defId].tags.includes(tag)) {
+    for (const [sr, sc] of seeds) {
+      if (sr >= 0 && sr < GRID_N && sc >= 0 && sc < GRID_N) {
+        map[sr][sc] = { kind: ignoreUid != null ? 'bld' : 'cell', uid: ignoreUid, r: sr, c: sc, name: BLD_DEFS[defId].name };
+      }
+    }
+  }
+  const visited = new Set(), q = [], out = [];
+  for (const [sr, sc] of seeds) {
+    if (sr >= 0 && sr < GRID_N && sc >= 0 && sc < GRID_N && map[sr][sc] && !visited.has(`${sr},${sc}`)) {
+      visited.add(`${sr},${sc}`); q.push([sr, sc]);
+    }
+  }
+  while (q.length) {
+    const [cr, cc] = q.shift();
+    out.push(map[cr][cc]);
+    for (const [dr, dc] of [[-1,0],[0,1],[1,0],[0,-1]]) {
+      const nr = cr + dr, nc = cc + dc, k = `${nr},${nc}`;
+      if (nr >= 0 && nr < GRID_N && nc >= 0 && nc < GRID_N && map[nr][nc] && !visited.has(k)) {
+        visited.add(k); q.push([nr, nc]);
+      }
+    }
+  }
+  return out;
+}
+
+function inspectSandwichPair(defId, r0, c0, rot, ignoreUid) {
+  const ars = getBldWorldArrows(defId, r0, c0, rot);
+  if (ars.length < 2) return { matched: false };
+  const getB = ar => (ar.toR >= 0 && ar.toR < GRID_N && ar.toC >= 0 && ar.toC < GRID_N) ? getPlacedAt(ar.toR, ar.toC, ignoreUid) : null;
+  const b0 = getB(ars[0]), b1 = getB(ars[1]);
+  if (!b0 || !b1 || b0.uid === b1.uid) return { matched: false, b0, b1 };
+  const shared = BLD_DEFS[b0.defId].tags.filter(t => BLD_DEFS[b1.defId].tags.includes(t));
+  if (!shared.length) return { matched: false, b0, b1 };
+  return { matched: true, sharedTag: shared[0], sharedTags: shared, b0, b1 };
+}
+
 // Itemized score breakdown with exact neighbor / land coordinates for Beat-2 fly-in animation!
 function computeItemizedPtsFor(defId, r0, c0, rot, isBurst, ignoreUid) {
   const def = BLD_DEFS[defId];
@@ -1060,6 +1159,30 @@ function computeItemizedPtsFor(defId, r0, c0, rot, isBurst, ignoreUid) {
       const pNb = nbs.find(nb => bldHasTag(nb, 'plant'));
       if (pNb) bonuses.push({ kind: 'bld', uid: pNb.uid, r: pNb.r, c: pNb.c, name: BLD_DEFS[pNb.defId].name, tag: 'plant', pts: 3 });
       else if (pl) bonuses.push({ kind: 'land', r: pl.r, c: pl.c, name: pl.def.name, tag: 'plant', pts: 3 });
+    } else if (defId === 'water_mkt') {
+      for (const cItem of collectConnectedTagCells(defId, r0, c0, rot, 'water', ignoreUid)) {
+        bonuses.push({ kind: cItem.kind, uid: cItem.uid, r: cItem.r, c: cItem.c, name: cItem.name, tag: 'water', pts: 2 });
+      }
+    } else if (defId === 'great_tree') {
+      for (const cItem of collectConnectedTagCells(defId, r0, c0, rot, 'plant', ignoreUid)) {
+        bonuses.push({ kind: cItem.kind, uid: cItem.uid, r: cItem.r, c: cItem.c, name: cItem.name, tag: 'plant', pts: 3 });
+      }
+    } else if (defId === 'windmill') {
+      for (const [dr, dc] of [[-1,0],[0,1],[1,0],[0,-1]]) {
+        const nr = r0 + dr, nc = c0 + dc;
+        const outEdge = nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N || !G.land[nr][nc];
+        const occ = (!outEdge) ? getPlacedAt(nr, nc, ignoreUid) : null;
+        if (!occ) {
+          const cr = Math.max(0, Math.min(GRID_N - 1, nr)), cc = Math.max(0, Math.min(GRID_N - 1, nc));
+          bonuses.push({ kind: 'cell', r: cr, c: cc, name: outEdge ? '外侧空旷' : '相邻留空', tag: 'plant', pts: 4 });
+        }
+      }
+    } else if (defId === 'pai_arch') {
+      const sw = inspectSandwichPair(defId, r0, c0, rot, ignoreUid);
+      if (sw.matched) {
+        bonuses.push({ kind: 'bld', uid: sw.b0.uid, r: sw.b0.r, c: sw.b0.c, name: BLD_DEFS[sw.b0.defId].name, tag: sw.sharedTag, pts: 3 });
+        bonuses.push({ kind: 'bld', uid: sw.b1.uid, r: sw.b1.r, c: sw.b1.c, name: BLD_DEFS[sw.b1.defId].name, tag: sw.sharedTag, pts: 3 });
+      }
     }
   }
 
@@ -1079,9 +1202,17 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
   const nbs = getNeighborsForFootprint(defId, r0, c0, rot, ignoreUid);
   const fx = [];
 
-  for (const b of item.bonuses) {
-    const tLbl = TAG_META[b.tag] ? `${TAG_META[b.tag].label} ` : '';
-    fx.push(`${tLbl}${b.name} +${b.pts}`);
+  if (defId === 'water_mkt' || defId === 'great_tree') {
+    const tKey = defId === 'water_mkt' ? 'water' : 'plant';
+    const per = defId === 'water_mkt' ? 2 : 3;
+    fx.push(`连通 ${item.bonuses.length} 格 ${TAG_META[tKey].label} +${item.bonuses.length * per}`);
+  } else if (defId === 'windmill') {
+    fx.push(`四周 ${item.bonuses.length} 面无遮挡留空 +${item.bonuses.length * 4}`);
+  } else {
+    for (const b of item.bonuses) {
+      const tLbl = TAG_META[b.tag] ? `${TAG_META[b.tag].label} ` : '';
+      fx.push(`${tLbl}${b.name} +${b.pts}`);
+    }
   }
   if (item.mult2) fx.push('脚下石砌高台 ×2');
   if (item.echo) fx.push('脚下青石旺铺地 触发 2 次');
@@ -1095,20 +1226,37 @@ function inspectCandidateConnections(defId, r0, c0, rot, ignoreUid) {
     const hit = nbs.find(nb => bldHasTag(nb, def.pullFirstTag));
     if (hit) fx.push(`使相邻 ${TAG_META[def.pullFirstTag].label} ${BLD_DEFS[hit.defId].name} 额外触发 1 次`);
   }
-  for (const ar of getBldWorldArrows(defId, r0, c0, rot)) {
-    const tb = getPlacedAt(ar.toR, ar.toC, ignoreUid);
-    if (tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter))) {
-      const tLbl = def.arrowTagFilter ? `${TAG_META[def.arrowTagFilter].label} ` : '';
-      fx.push(`使指向的 ${tLbl}${BLD_DEFS[tb.defId].name} 额外触发 1 次`);
+  if (def.sandwichPair) {
+    const sw = inspectSandwichPair(defId, r0, c0, rot, ignoreUid);
+    if (sw.matched) {
+      fx.push(`前后共鸣(${TAG_META[sw.sharedTag].label})：使 ${BLD_DEFS[sw.b0.defId].name}、${BLD_DEFS[sw.b1.defId].name} 各额外触发 1 次`);
+    } else {
+      fx.push('前后箭头需同时指着两栋同属性建筑（R/右键旋转）');
     }
+  } else {
+    for (const ar of getBldWorldArrows(defId, r0, c0, rot)) {
+      const tb = getPlacedAt(ar.toR, ar.toC, ignoreUid);
+      if (tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter))) {
+        const tLbl = def.arrowTagFilter ? `${TAG_META[def.arrowTagFilter].label} ` : '';
+        fx.push(`使指向的 ${tLbl}${BLD_DEFS[tb.defId].name} 额外触发 1 次`);
+      }
+    }
+  }
+  const pkCell = getBldPocketCell(defId, r0, c0, rot);
+  if (pkCell) {
+    const tb = (pkCell[0] >= 0 && pkCell[0] < GRID_N && pkCell[1] >= 0 && pkCell[1] < GRID_N) ? getPlacedAt(pkCell[0], pkCell[1], ignoreUid) : null;
+    if (tb) fx.push(`L型怀抱：使 ${BLD_DEFS[tb.defId].name} 额外触发 2 次`);
+    else fx.push('L型怀抱格当前为空（可把主力建筑摆进金框内，R旋转）');
   }
 
   // Incoming benefits/triggers from already-placed neighbors!
   for (const nb of nbs) {
     const nd = BLD_DEFS[nb.defId];
-    if (def.tags.includes('water') && (nb.defId === 'pool' || nb.defId === 'lotus' || nb.defId === 'bridge')) {
+    if (def.tags.includes('water') && (nb.defId === 'pool' || nb.defId === 'lotus' || nb.defId === 'bridge' || nb.defId === 'water_mkt')) {
       fx.push(`🌊水 给相邻 ${nd.name} +2`);
     }
+    if (def.tags.includes('plant') && nb.defId === 'great_tree') fx.push(`🌿植被 接入相邻 古树王 林区`);
+    if (nb.defId === 'windmill') fx.push(`注意：会挡住相邻 风车坊 1 面留空 (-4)`);
     if (def.tags.includes('water') && nb.defId === 'sapling') fx.push(`🌊水 给相邻 小树 +3`);
     if (def.tags.includes('water') && nb.defId === 'house') fx.push(`🌊水 给相邻 民居 +3`);
     if (def.tags.includes('plant') && nb.defId === 'house') fx.push(`🌿植被 给相邻 民居 +3`);
@@ -1136,11 +1284,24 @@ function collectPreviewLinks() {
       const nb = getOrthogonalNeighbors(b).find(x => bldHasTag(x, def.pullFirstTag));
       if (nb) links.push({ from: b.uid, to: nb.uid, kind: 'pull' });
     }
-    for (const ar of getBldWorldArrows(b.defId, b.r, b.c, b.rot)) {
-      const tb = getPlacedAt(ar.toR, ar.toC, b.uid);
-      if (tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter))) {
-        links.push({ from: b.uid, to: tb.uid, kind: 'arrow' });
+    if (def.sandwichPair) {
+      const sw = inspectSandwichPair(b.defId, b.r, b.c, b.rot, b.uid);
+      if (sw.matched) {
+        links.push({ from: b.uid, to: sw.b0.uid, kind: 'arrow' });
+        links.push({ from: b.uid, to: sw.b1.uid, kind: 'arrow' });
       }
+    } else {
+      for (const ar of getBldWorldArrows(b.defId, b.r, b.c, b.rot)) {
+        const tb = getPlacedAt(ar.toR, ar.toC, b.uid);
+        if (tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter))) {
+          links.push({ from: b.uid, to: tb.uid, kind: 'arrow' });
+        }
+      }
+    }
+    const pk = getBldPocketCell(b.defId, b.r, b.c, b.rot);
+    if (pk && pk[0] >= 0 && pk[0] < GRID_N && pk[1] >= 0 && pk[1] < GRID_N) {
+      const tb = getPlacedAt(pk[0], pk[1], b.uid);
+      if (tb) links.push({ from: b.uid, to: tb.uid, kind: 'arrow' });
     }
   }
   return links;
@@ -1208,7 +1369,13 @@ function simulateChain() {
           const nb = nbs.find(x => bldHasTag(x, def.pullFirstTag) && triggers[x.uid] < maxCapOf(x));
           if (nb) queue.push({ uid: nb.uid, fromUid: b.uid, isBurst: false, isEcho: false });
         }
-        if (def.arrows && def.arrows.length) {
+        if (def.sandwichPair) {
+          const sw = inspectSandwichPair(b.defId, b.r, b.c, b.rot, b.uid);
+          if (sw.matched) {
+            queue.push({ uid: sw.b0.uid, fromUid: b.uid, isBurst: false, isEcho: false });
+            queue.push({ uid: sw.b1.uid, fromUid: b.uid, isBurst: false, isEcho: false });
+          }
+        } else if (def.arrows && def.arrows.length) {
           const hit = new Set();
           for (const ar of getBldWorldArrows(b.defId, b.r, b.c, b.rot)) {
             const tb = getPlacedAt(ar.toR, ar.toC, b.uid);
@@ -1216,6 +1383,14 @@ function simulateChain() {
               hit.add(tb.uid);
               queue.push({ uid: tb.uid, fromUid: b.uid, isBurst: false, isEcho: false });
             }
+          }
+        }
+        if (def.pocket) {
+          const pk = getBldPocketCell(b.defId, b.r, b.c, b.rot);
+          const tb = (pk && pk[0] >= 0 && pk[0] < GRID_N && pk[1] >= 0 && pk[1] < GRID_N) ? getPlacedAt(pk[0], pk[1], b.uid) : null;
+          if (tb) {
+            const cnt = def.pocketPulls || 2;
+            for (let k = 0; k < cnt; k++) queue.push({ uid: tb.uid, fromUid: b.uid, isBurst: false, isEcho: false });
           }
         }
       }
@@ -1247,16 +1422,21 @@ function refreshPreview() { G.simPreview = simulateChain(); }
 function rollBuildingDraft(completedStage) {
   const nextSt = completedStage + 1;
   const pool = Object.values(BLD_DEFS).filter(d => d.minStage <= nextSt && d.minStage >= 2).map(d => d.id);
-  if (nextSt >= 3) pool.push('pool', 'sapling', 'house');
   const picks = [];
-  if (nextSt === 4) {
-    const t3 = ['teahouse', 'mill', 'bridge'];
+  if (nextSt === 2) {
+    const s2New = ['dock', 'windmill'];
+    picks.push(s2New[Math.floor(Math.random() * s2New.length)]);
+  } else if (nextSt === 3) {
+    const s3New = ['water_mkt', 'great_tree', 'pai_arch'];
+    picks.push(s3New[Math.floor(Math.random() * s3New.length)]);
+  } else if (nextSt === 4) {
+    const t3 = ['teahouse', 'mill', 'bridge', 'corner_yard'];
     picks.push(t3[Math.floor(Math.random() * t3.length)]);
   } else if (nextSt === 5 && Math.random() < 0.75) {
     picks.push('pavilion');
   }
   let guard = 0;
-  while (picks.length < 3 && guard < 50) {
+  while (picks.length < 3 && guard < 60) {
     guard++;
     const id = pool[Math.floor(Math.random() * pool.length)];
     if (!picks.includes(id)) picks.push(id);
@@ -1325,7 +1505,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.12)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.13)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -1343,7 +1523,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
 
 // High-Contrast 3D Orthographic Engine v0.9 — Seamless Connected Water Basins + World-UV Ripples + 3-Beat Flash
 const STEP = 1.08;
-const WATER_BLD_SET = new Set(['pool', 'spring', 'lotus', 'mill', 'bridge', 'pavilion']);
+const WATER_BLD_SET = new Set(['pool', 'spring', 'lotus', 'mill', 'bridge', 'pavilion', 'dock', 'water_mkt']);
 function linCol(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
 function rcToXZ(r, c) { return [(c - (GRID_N - 1) / 2) * STEP, (r - (GRID_N - 1) / 2) * STEP]; }
 
@@ -1876,6 +2056,7 @@ function buildBldMesh3D(defId, rot, uid, isGhost, stateFlags) {
     bud.position.set(0.03, wy + 0.10, -0.02); root.add(bud);
   }
   buildTier3Bld3D(defId, root, cx, cz, yaw, isGhost, standalone);
+  buildDir13Bld3D(defId, root, yaw, isGhost, standalone);
   attachArrowsAndOrbs3D(def, defId, rot, uid, isGhost, cx, cz, root);
   return root;
 }
@@ -1884,7 +2065,8 @@ function attachArrowsAndOrbs3D(def, defId, rot, uid, isGhost, cx, cz, root) {
   for (const a of (def.arrows || [])) {
     const [or, oc] = rotCoord(a.r, a.c, rot);
     const [vr, vc] = rotCoord(a.dr, a.dc, rot);
-    const ar = makeArrow3D(vr, vc, 0.22, defId === 'market_st', 1.14);
+    const hasFin = defId === 'market_st' || defId === 'pai_arch';
+    const ar = makeArrow3D(vr, vc, 0.22, hasFin, defId === 'pai_arch' ? 1.06 : 1.14);
     ar.position.set(oc * STEP, 0, or * STEP);
     root.add(ar);
   }
@@ -1981,6 +2163,153 @@ function buildTier3Bld3D(defId, root, cx, cz, yaw, isGhost, standalone) {
   }
 }
 
+function buildDir13Bld3D(defId, root, yaw, isGhost, standalone) {
+  if (defId === 'dock') {
+    if (standalone) {
+      const basin = makeRecessedWaterBasin(0.92, 0.92, 0.19, 0.10, D3.mats.shoreStone, false, isGhost);
+      basin.position.y = 0.02; root.add(basin);
+    }
+    const wy = standalone ? 0.16 : 0.092;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 0.44), D3.mats.wood);
+    deck.position.set(0, wy + 0.14, 0.18); deck.castShadow = !isGhost; root.add(deck);
+    for (const px of [-0.32, 0.32]) for (const pz of [0.02, 0.33]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.26, 7), D3.mats.trunk);
+      post.position.set(px, wy + 0.08, pz); root.add(post);
+    }
+    const hut = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.28), D3.mats.wall);
+    hut.position.set(-0.18, wy + 0.31, 0.20); hut.castShadow = !isGhost; root.add(hut);
+    const hrf = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.08, 0.34), D3.mats.redWood);
+    hrf.position.set(-0.18, wy + 0.47, 0.20); root.add(hrf);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.34, 7), D3.mats.redWood);
+    pole.position.set(0.24, wy + 0.34, 0.04); root.add(pole);
+    const lant = new THREE.Mesh(new THREE.SphereGeometry(0.09, 9, 8), D3.mats.winLit);
+    lant.position.set(0.24, wy + 0.50, 0.04); root.add(lant);
+    // Moored wooden rowboat floating on the water half
+    const boat = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.09, 0.22), D3.mats.trunk);
+    boat.position.set(0.06, wy + 0.03, -0.19); boat.rotation.y = 0.14; root.add(boat);
+  } else if (defId === 'water_mkt') {
+    if (standalone) {
+      const basin = makeRecessedWaterBasin(0.92, 0.92, 0.19, 0.10, D3.mats.shoreStone, false, isGhost);
+      basin.position.y = 0.02; root.add(basin);
+    }
+    const wy = standalone ? 0.16 : 0.092;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.12, 0.44), D3.mats.trunk);
+    hull.position.set(0, wy + 0.05, 0); hull.castShadow = !isGhost; root.add(hull);
+    const prow1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.30), D3.mats.wood);
+    prow1.position.set(-0.40, wy + 0.09, 0); root.add(prow1);
+    const prow2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.30), D3.mats.wood);
+    prow2.position.set(0.40, wy + 0.09, 0); root.add(prow2);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.36), D3.mats.wall);
+    cabin.position.set(0, wy + 0.22, 0); cabin.castShadow = !isGhost; root.add(cabin);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.10, 0.44), D3.mats.redWood);
+    canopy.position.set(0, wy + 0.38, 0); canopy.castShadow = !isGhost; root.add(canopy);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.14), D3.mats.gold);
+    crest.position.set(0, wy + 0.46, 0); root.add(crest);
+    for (const lx of [-0.36, 0.36]) {
+      const l = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 7), D3.mats.winLit);
+      l.position.set(lx, wy + 0.24, 0); root.add(l);
+    }
+  } else if (defId === 'great_tree') {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.45, 0.12, 12), D3.mats.mossShore);
+    ring.position.y = 0.17; root.add(ring);
+    const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.48, 10), D3.mats.trunk);
+    trk.position.y = 0.44; trk.castShadow = !isGhost; root.add(trk);
+    for (const [cx, cy, cz, r] of [[0,0.82,0,0.35],[-0.21,0.72,0.13,0.24],[0.22,0.73,-0.11,0.24],[0.02,0.74,0.21,0.22]]) {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), D3.mats.leaf);
+      c.position.set(cx, cy, cz); c.castShadow = !isGhost; root.add(c);
+    }
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), D3.mats.gold);
+    crown.position.set(0, 1.15, 0); root.add(crown);
+  } else if (defId === 'windmill') {
+    const lawn = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.84), D3.mats.landPlant);
+    lawn.position.y = 0.17; root.add(lawn);
+    for (const [bx, bz] of [[-0.29, -0.28], [0.29, 0.28], [-0.28, 0.29]]) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 7), D3.mats.leaf);
+      b.position.set(bx, 0.29, bz); root.add(b);
+    }
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, 0.58, 8), D3.mats.wall);
+    tower.position.y = 0.50; tower.castShadow = !isGhost; root.add(tower);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.28, 8), D3.mats.wood);
+    cap.position.y = 0.92; cap.castShadow = !isGhost; root.add(cap);
+    const wg = new THREE.Group();
+    wg.position.set(0, 0.72, 0.24);
+    wg.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), D3.mats.gold));
+    for (let k = 0; k < 4; k++) {
+      const blade = new THREE.Group();
+      blade.rotation.z = (k * Math.PI) / 2 + 0.35;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.03), D3.mats.wood);
+      arm.position.y = 0.24;
+      const sail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.36, 0.02), D3.mats.gold);
+      sail.position.set(0.06, 0.28, 0.01);
+      blade.add(arm, sail); wg.add(blade);
+    }
+    root.add(wg);
+    if (!isGhost) D3.wheels.push(wg);
+  } else if (defId === 'pai_arch') {
+    const ag = new THREE.Group();
+    ag.rotation.y = yaw;
+    for (const px of [-0.28, 0.28]) {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.12, 0.28), D3.mats.stone);
+      pad.position.set(px, 0.17, 0); ag.add(pad);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.62, 10), D3.mats.redWood);
+      col.position.set(px, 0.52, 0); col.castShadow = !isGhost; ag.add(col);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.10, 0.16), D3.mats.redWood);
+    beam.position.set(0, 0.72, 0); ag.add(beam);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.13, 0.32), D3.mats.roof);
+    roof.position.set(0, 0.87, 0); roof.castShadow = !isGhost; ag.add(roof);
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.20), D3.mats.gold);
+    plaque.position.set(0, 0.78, 0); ag.add(plaque);
+    root.add(ag);
+  } else if (defId === 'corner_yard') {
+    // L-shape 3 cells: (0,0) corner tower + (1,0) [+Z] & (0,1) [+X] courtyard wings cradling pocket (1,1) [+X,+Z]!
+    const yg = new THREE.Group();
+    yg.rotation.y = yaw;
+    for (const [lx, lz] of [[0, 0], [STEP, 0], [0, STEP]]) {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.12, 0.90), D3.mats.landPlant);
+      base.position.set(lx, 0.17, lz); yg.add(base);
+    }
+    // Seamless bridges connecting (0,0)->(+STEP,0) and (0,0)->(0,+STEP) into one unified L-courtyard!
+    const linkX = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.44), D3.mats.wall);
+    linkX.position.set(STEP * 0.5, 0.38, -0.08); yg.add(linkX);
+    const linkZ = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.36, 0.34), D3.mats.wall);
+    linkZ.position.set(-0.08, 0.38, STEP * 0.5); yg.add(linkZ);
+
+    // Corner 2-story main manor at (0,0)
+    const cHall = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.58, 0.64), D3.mats.wall);
+    cHall.position.set(-0.04, 0.48, -0.04); cHall.castShadow = !isGhost; yg.add(cHall);
+    const cRoof = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.30, 4), D3.mats.roof);
+    cRoof.rotation.y = Math.PI / 4; cRoof.position.set(-0.04, 0.91, -0.04); cRoof.castShadow = !isGhost; yg.add(cRoof);
+
+    // Two wings + garden greenery + inward golden pointers aimed right into the cradled (1,1) pocket!
+    for (const [wx, wz, ax, az, aRotY] of [[STEP, 0, STEP, 0.36, 0], [0, STEP, 0.36, STEP, Math.PI / 2]]) {
+      const wHall = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.40, 0.58), D3.mats.wall);
+      wHall.position.set(wx, 0.41, wz); wHall.castShadow = !isGhost; yg.add(wHall);
+      const wRoof = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.68), D3.mats.roof);
+      wRoof.position.set(wx, 0.66, wz); wRoof.castShadow = !isGhost; yg.add(wRoof);
+      const tree = new THREE.Mesh(new THREE.SphereGeometry(0.18, 9, 8), D3.mats.leaf);
+      tree.position.set(wx + (wx > 0 ? 0.22 : -0.22), 0.38, wz + (wz > 0 ? 0.22 : -0.22)); yg.add(tree);
+      const ptr = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.26, 4), D3.mats.gold);
+      ptr.rotation.x = Math.PI / 2; ptr.rotation.z = Math.PI / 4;
+      if (aRotY) { ptr.rotation.set(0, 0, -Math.PI / 2); ptr.rotation.x = Math.PI / 4; }
+      ptr.position.set(ax, 0.27, az); yg.add(ptr);
+    }
+    root.add(yg);
+  }
+}
+
+function makePocketFrame3D(activeHit) {
+  const g = new THREE.Group();
+  const col = activeHit ? 0xfde047 : 0xf59e0b;
+  const mat = new THREE.MeshBasicMaterial({ color: linCol(col), side: THREE.DoubleSide, transparent: true, opacity: activeHit ? 0.96 : 0.78 });
+  const outer = new THREE.Mesh(new THREE.RingGeometry(0.37, 0.47, 4), mat);
+  outer.rotation.x = -Math.PI / 2; outer.rotation.z = Math.PI / 4;
+  const inner = new THREE.Mesh(new THREE.RingGeometry(0.17, 0.24, 4), mat);
+  inner.rotation.x = -Math.PI / 2; inner.rotation.z = Math.PI / 4;
+  g.add(outer, inner);
+  return g;
+}
+
 function buildLandTile3D(lid, isPlacingLand, touchesUnlocked) {
   if (!lid) {
     const m = new THREE.Mesh(D3.geoms.slot, (isPlacingLand && touchesUnlocked) ? D3.mats.lockedCand : D3.mats.locked);
@@ -2075,19 +2404,30 @@ function rebuildBoard3D() {
     D3.bldMeshes.set(b.uid, grp);
   }
 
-  // Golden target-cell frames for placed directional buildings (market_st & bridge)
+  // Golden target-cell frames for placed directional & L-cradle buildings
   for (const b of G.placed) {
     if (G.drag && G.drag.mode === 'board' && G.drag.uid === b.uid) continue;
     const def = BLD_DEFS[b.defId];
+    const swInfo = def.sandwichPair ? inspectSandwichPair(b.defId, b.r, b.c, b.rot, b.uid) : null;
     for (const ar of getBldWorldArrows(b.defId, b.r, b.c, b.rot)) {
       if (ar.toR < 0 || ar.toR >= GRID_N || ar.toC < 0 || ar.toC >= GRID_N) continue;
       if (!G.land[ar.toR][ar.toC]) continue;
       const tb = getPlacedAt(ar.toR, ar.toC, b.uid);
-      const validHit = !!(tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter)));
+      const validHit = def.sandwichPair
+        ? !!(swInfo && swInfo.matched)
+        : !!(tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter)));
       const [tx, tz] = rcToXZ(ar.toR, ar.toC);
       const tf = makeTargetFrame3D(validHit);
       tf.position.set(tx, G.land[ar.toR][ar.toC] === 'high' ? 0.25 : 0.13, tz);
       D3.linkGroup.add(tf);
+    }
+    const pk = getBldPocketCell(b.defId, b.r, b.c, b.rot);
+    if (pk && pk[0] >= 0 && pk[0] < GRID_N && pk[1] >= 0 && pk[1] < GRID_N && G.land[pk[0]][pk[1]]) {
+      const tb = getPlacedAt(pk[0], pk[1], b.uid);
+      const [tx, tz] = rcToXZ(pk[0], pk[1]);
+      const pf = makePocketFrame3D(!!tb);
+      pf.position.set(tx, G.land[pk[0]][pk[1]] === 'high' ? 0.25 : 0.135, tz);
+      D3.linkGroup.add(pf);
     }
   }
 
@@ -2153,17 +2493,28 @@ function rebuildGhost3D() {
       wire.position.set(gx, chk.ok ? (onHigh ? 0.26 : 0.15) : 0.24, gz);
       D3.ghostGroup.add(wire);
     }
-    // Show golden target-cell frame for hovered directional buildings!
+    // Show golden target-cell frame for hovered directional & L-cradle buildings!
     if (chk.ok) {
       const def = BLD_DEFS[G.drag.defId];
+      const swInfo = def.sandwichPair ? inspectSandwichPair(G.drag.defId, r0, c0, G.rot, ignoreUid) : null;
       for (const ar of getBldWorldArrows(G.drag.defId, r0, c0, G.rot)) {
         if (ar.toR < 0 || ar.toR >= GRID_N || ar.toC < 0 || ar.toC >= GRID_N) continue;
         const [tx, tz] = rcToXZ(ar.toR, ar.toC);
         const tb = getPlacedAt(ar.toR, ar.toC, ignoreUid);
-        const validHit = !!(tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter)));
+        const validHit = def.sandwichPair
+          ? !!(swInfo && swInfo.matched)
+          : !!(tb && (!def.arrowTagFilter || bldHasTag(tb, def.arrowTagFilter)));
         const tf = makeTargetFrame3D(validHit);
         tf.position.set(tx, 0.18, tz);
         D3.ghostGroup.add(tf);
+      }
+      const pk = getBldPocketCell(G.drag.defId, r0, c0, G.rot);
+      if (pk && pk[0] >= 0 && pk[0] < GRID_N && pk[1] >= 0 && pk[1] < GRID_N) {
+        const [tx, tz] = rcToXZ(pk[0], pk[1]);
+        const tb = getPlacedAt(pk[0], pk[1], ignoreUid);
+        const pf = makePocketFrame3D(!!tb);
+        pf.position.set(tx, 0.185, tz);
+        D3.ghostGroup.add(pf);
       }
     }
   }
@@ -2415,15 +2766,18 @@ function colorizeTagText(str) {
 
 function tryRotatePlacedBld(b) {
   if (!b) return false;
+  const shifts = [[0,0],[0,1],[1,0],[0,-1],[-1,0],[1,1],[-1,1],[1,-1],[-1,-1]];
   for (let step = 1; step <= 3; step++) {
     const nrot = (b.rot + step) % 4;
-    if (canPlaceBuilding(b.defId, b.r, b.c, nrot, b.uid).ok) {
-      b.rot = nrot;
-      G.lastTouchedUid = b.uid;
-      playToneD3(3, false);
-      refreshPreview();
-      renderAll();
-      return true;
+    for (const [dr, dc] of shifts) {
+      if (canPlaceBuilding(b.defId, b.r + dr, b.c + dc, nrot, b.uid).ok) {
+        b.r += dr; b.c += dc; b.rot = nrot;
+        G.lastTouchedUid = b.uid;
+        playToneD3(3, false);
+        refreshPreview();
+        renderAll();
+        return true;
+      }
     }
   }
   return false;
@@ -2614,9 +2968,11 @@ async function playSingleEvent3Beats(ev, idx, scale, runToken) {
   if (runToken !== settleRunId) { mainChip.remove(); return; }
 
   // Beat 2: Each neighbor bonus flashes at its neighbor tile & flies into mainChip!
-  for (let bIdx = 0; bIdx < (ev.bonuses || []).length; bIdx++) {
-    const bon = ev.bonuses[bIdx];
-    const colHex = bon.tag === 'water' ? 0x0ea5e9 : 0x22c55e;
+  const bList = ev.bonuses || [];
+  const bPace = bList.length >= 4 ? scale * 0.48 : scale;
+  for (let bIdx = 0; bIdx < bList.length; bIdx++) {
+    const bon = bList[bIdx];
+    const colHex = bon.tag === 'water' ? 0x0ea5e9 : (bon.tag === 'town' ? 0xea580c : 0x22c55e);
     let srcPos;
     if (bon.kind === 'bld' && bon.uid != null) {
       flashUnit3D(bon.uid, colHex, false);
@@ -2625,15 +2981,16 @@ async function playSingleEvent3Beats(ev, idx, scale, runToken) {
       flashCell3D(bon.r, bon.c, colHex);
       srcPos = getCellScreenAnchor(bon.r, bon.c);
     }
+    const cls = bon.tag === 'water' ? 'bonus-water' : (bon.tag === 'town' ? 'bonus-town' : 'bonus-plant');
     const bChip = document.createElement('div');
-    bChip.className = 'fly-chip ' + (bon.tag === 'water' ? 'bonus-water' : 'bonus-plant');
+    bChip.className = 'fly-chip ' + cls;
     bChip.textContent = `+${bon.pts}`;
     bChip.style.left = srcPos.x + 'px';
     bChip.style.top = srcPos.y + 'px';
     document.body.appendChild(bChip);
 
     const dstPos = getUnitScreenAnchor(ev.uid);
-    await animateChipBezier(bChip, srcPos.x, srcPos.y, dstPos.x, dstPos.y, 34, 185 * scale, runToken);
+    await animateChipBezier(bChip, srcPos.x, srcPos.y, dstPos.x, dstPos.y, 34, 180 * bPace, runToken);
     bChip.remove();
     if (runToken !== settleRunId) { mainChip.remove(); return; }
 
@@ -2643,7 +3000,7 @@ async function playSingleEvent3Beats(ev, idx, scale, runToken) {
     mainChip.style.top = dstPos.y + 'px';
     mainChip.classList.add('pop');
     playToneD3(idx + bIdx + 1, false);
-    await sleepMs(95 * scale);
+    await sleepMs(90 * bPace);
     mainChip.classList.remove('pop');
   }
 
