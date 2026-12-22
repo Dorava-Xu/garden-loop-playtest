@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.11)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.12)</title>
 <style>
 :root {
   color-scheme: light;
@@ -112,8 +112,16 @@ html, body {
   border: 1.5px dashed #475569; border-radius: 10px; background: #1e293b; color: #e2e8f0;
   padding: 6px 5px; cursor: pointer; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; gap: 2px;
+  transition: transform 0.16s, border-color 0.16s, background 0.16s, box-shadow 0.16s;
 }
 .pile-box:hover { border-color: #94a3b8; background: #263449; }
+@keyframes pileBumpAnim {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.13); border-color: #fbbf24; background: #334155; }
+  100% { transform: scale(1); }
+}
+.pile-box.pile-bump { animation: pileBumpAnim 0.24s ease-out; }
+.pile-box.pile-shuffle { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.42); }
 .pile-num { font-size: 19px; font-weight: 900; color: #fde047; line-height: 1.1; }
 .pile-lbl { font-size: 10.5px; font-weight: 800; color: #cbd5e1; }
 .pile-sub { font-size: 9.5px; color: #94a3b8; }
@@ -128,6 +136,52 @@ html, body {
 }
 .hand-card:hover { border-color: #fbbf24; transform: translateY(-3px); box-shadow: 0 6px 14px rgba(0,0,0,0.28); }
 .hand-card.dragging-src { opacity: 0.32; border-style: dashed; transform: none; }
+
+@keyframes handDealIn {
+  0% {
+    opacity: 0;
+    transform: translate(var(--deal-dx, -110px), var(--deal-dy, 0px)) scale(0.52) rotate(var(--deal-rot, -9deg));
+  }
+  70% {
+    opacity: 1;
+    transform: translate(3px, -3px) scale(1.03) rotate(0.7deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+@keyframes handUndoPop {
+  0% { opacity: 0.2; transform: translateX(42px) scale(0.84); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+.hand-card.dealing-in {
+  animation: handDealIn 0.26s cubic-bezier(0.18, 0.89, 0.32, 1.08) var(--deal-delay, 0ms) both;
+}
+.hand-card.undo-pop {
+  animation: handUndoPop 0.20s cubic-bezier(0.2, 0.85, 0.3, 1.05) var(--deal-delay, 0ms) both;
+}
+.discard-flyer {
+  position: fixed; z-index: 9985; pointer-events: none;
+  border: 2px solid #94a3b8; border-radius: 10px; background: #1c283d; color: #f8fafc;
+  padding: 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 5px;
+  overflow: hidden; box-shadow: 0 8px 18px rgba(0,0,0,0.38); transform-origin: center center;
+  transition: transform 0.20s cubic-bezier(0.32, 0.04, 0.68, 0.96), opacity 0.20s ease-in;
+}
+.shuffle-back-flyer {
+  position: fixed; z-index: 9988; pointer-events: none;
+  width: 30px; height: 42px; border-radius: 6px;
+  background: linear-gradient(135deg, #1e3a8a, #0284c7);
+  border: 2px solid #fde047; box-shadow: 0 5px 14px rgba(0,0,0,0.38);
+  transform: translate(-50%, -50%);
+}
+.shuffle-toast {
+  position: fixed; z-index: 9989; pointer-events: none;
+  padding: 2px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 900;
+  background: #0284c7; color: #fef08a; border: 1.5px solid #bae6fd;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.32); transform: translate(-50%, -120%);
+  transition: transform 0.38s ease-out, opacity 0.38s ease-out;
+}
 .hc-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
 .hc-name { font-size: 13px; font-weight: 900; color: #ffffff; }
 .hc-size { font-size: 10px; font-weight: 800; color: #93c5fd; }
@@ -399,7 +453,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.11</span>
+      <span class="badge-ver">v0.12</span>
     </div>
   </div>
 
@@ -748,6 +802,7 @@ const G = {
   runCount: 0,
   stageLog: {},       // { [stage]: { score, target, passed, tries } }
   pickLog: [],        // ['S1+活泉', '扩地+浅水洼地(L形 3格)', ...]
+  pendingHandAnim: null,
   devMode: false,     // false = 纯净试玩模式 (默认隐藏曲线改数台); true = 展开策划调参台
   libTab: 'deck',     // 'deck' | 'draw' | 'discard' | 'placed' | 'catalog'
   libFilter: 'all',   // 'all' | 'water' | 'plant' | 'town' | 'multi_tag' | 'multi_cell'
@@ -771,7 +826,8 @@ function syncLiveMaxPlays() {
   G.maxPlays = calcMaxPlaysForStage(G.stage, countUnlockedLand(), G.deck.length);
   if (G.phase === 'prep') {
     if (G.hand.length === 0 && G.playsUsed < G.maxPlays) {
-      drawNextThree();
+      const dr = drawNextThree();
+      G.pendingHandAnim = { kind: 'stage_deal', reshuffled: dr.reshuffled };
     } else if (G.playsUsed >= G.maxPlays && G.hand.length > 0) {
       G.discardPile.push(...G.hand);
       G.hand = [];
@@ -817,15 +873,18 @@ function initNewRun() {
 
 function drawNextThree() {
   G.hand = [];
-  if (G.playsUsed >= G.maxPlays) return;
+  let reshuffled = false;
+  if (G.playsUsed >= G.maxPlays) return { reshuffled };
   while (G.hand.length < 3) {
     if (G.drawPile.length === 0) {
       if (G.discardPile.length === 0) break;
       G.drawPile = shuffleArr(G.discardPile);
       G.discardPile = [];
+      reshuffled = true;
     }
     G.hand.push(G.drawPile.pop());
   }
+  return { reshuffled };
 }
 
 function startStage(st) {
@@ -845,7 +904,8 @@ function startStage(st) {
   G.liveScore = 0;
   G.liveEvents = [];
   G.liveCharges = {};
-  drawNextThree();
+  const dr = drawNextThree();
+  G.pendingHandAnim = { kind: 'stage_deal', reshuffled: dr.reshuffled };
   refreshPreview();
 }
 
@@ -865,13 +925,17 @@ function placeHandCardAndSwap(uid, r, c, rot) {
   });
 
   G.placed.push({ uid: card.uid, defId: card.defId, r, c, rot });
-  // Remaining unpicked hand cards go to discard pile and hand swaps!
+  const discarded = [];
   for (let i = 0; i < G.hand.length; i++) {
-    if (i !== idx) G.discardPile.push(G.hand[i]);
+    if (i !== idx) {
+      discarded.push({ ...G.hand[i] });
+      G.discardPile.push(G.hand[i]);
+    }
   }
   G.hand = [];
   G.playsUsed++;
-  drawNextThree();
+  const dr = drawNextThree();
+  G.pendingHandAnim = { kind: 'swap', reshuffled: dr.reshuffled, discarded };
   refreshPreview();
   return true;
 }
@@ -884,6 +948,7 @@ function undoLastStep() {
   G.hand = snap.hand;
   G.placed = snap.placed;
   G.playsUsed = snap.playsUsed;
+  G.pendingHandAnim = { kind: 'undo', reshuffled: false };
   refreshPreview();
   return true;
 }
@@ -1260,7 +1325,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.11)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.12)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -2169,6 +2234,24 @@ function playToneD3(step, isBurst) {
   } catch (e) {}
 }
 
+function playDealTickD3(idx) {
+  if (!D3.sfxOn) return;
+  try {
+    if (!D3.audioCtx) D3.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (D3.audioCtx.state === 'suspended') D3.audioCtx.resume();
+    const t0 = D3.audioCtx.currentTime;
+    const osc = D3.audioCtx.createOscillator(), gain = D3.audioCtx.createGain();
+    osc.type = 'triangle';
+    const f0 = 185 + (idx || 0) * 28;
+    osc.frequency.setValueAtTime(f0, t0);
+    osc.frequency.exponentialRampToValueAtTime(f0 * 1.65, t0 + 0.045);
+    gain.gain.setValueAtTime(0.048, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.055);
+    osc.connect(gain); gain.connect(D3.audioCtx.destination);
+    osc.start(t0); osc.stop(t0 + 0.06);
+  } catch (e) {}
+}
+
 function pickCellClientXY(clientX, clientY) {
   if (!D3.renderer) return null;
   const rect = D3.renderer.domElement.getBoundingClientRect();
@@ -2435,8 +2518,15 @@ function finishGlobalDrag(clientX, clientY) {
   if (drag.cardEl) drag.cardEl.classList.remove('dragging-src');
 
   if (drag.mode === 'hand') {
+    const unpickedSnaps = [];
+    document.querySelectorAll('#handTray .hand-card').forEach(el => {
+      if (Number(el.dataset.uid) !== drag.uid) {
+        unpickedSnaps.push({ rect: el.getBoundingClientRect(), html: el.innerHTML });
+      }
+    });
     G.drag = null;
     if (rc && placeHandCardAndSwap(drag.uid, rc[0], rc[1], G.rot)) {
+      if (G.pendingHandAnim) G.pendingHandAnim.unpickedSnaps = unpickedSnaps;
       G.lastTouchedUid = drag.uid;
       G.rot = 0;
       playToneD3(2, false);
@@ -2759,16 +2849,103 @@ function renderHUD() {
   }
 }
 
+let lastHandDomSig = '';
+
+function pulsePileBox(id, extraCls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('pile-bump');
+  void el.offsetWidth;
+  el.classList.add('pile-bump');
+  if (extraCls) {
+    el.classList.add(extraCls);
+    setTimeout(() => el.classList.remove(extraCls), 460);
+  }
+  setTimeout(() => el.classList.remove('pile-bump'), 280);
+}
+
+function spawnDiscardFlyers(snaps) {
+  const discEl = document.getElementById('btnDiscardPile');
+  if (!discEl || !snaps || !snaps.length) return;
+  const dr = discEl.getBoundingClientRect();
+  const tx = dr.left + dr.width * 0.5, ty = dr.top + dr.height * 0.5;
+  snaps.forEach((sn, idx) => {
+    const r = sn.rect;
+    if (!r || !r.width) return;
+    const fl = document.createElement('div');
+    fl.className = 'discard-flyer';
+    fl.style.left = r.left + 'px';
+    fl.style.top = r.top + 'px';
+    fl.style.width = r.width + 'px';
+    fl.style.height = r.height + 'px';
+    fl.innerHTML = sn.html;
+    document.body.appendChild(fl);
+    const dx = tx - (r.left + r.width * 0.5), dy = ty - (r.top + r.height * 0.5);
+    requestAnimationFrame(() => {
+      fl.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.24) rotate(${idx % 2 === 0 ? 11 : -9}deg)`;
+      fl.style.opacity = '0.08';
+    });
+    setTimeout(() => fl.remove(), 220);
+  });
+  setTimeout(() => pulsePileBox('btnDiscardPile'), 145);
+}
+
+function spawnReshuffleStream() {
+  const discEl = document.getElementById('btnDiscardPile');
+  const drawEl = document.getElementById('btnDrawPile');
+  if (!discEl || !drawEl) return;
+  const r0 = discEl.getBoundingClientRect(), r1 = drawEl.getBoundingClientRect();
+  const x0 = r0.left + r0.width * 0.5, y0 = r0.top + r0.height * 0.5;
+  const x1 = r1.left + r1.width * 0.5, y1 = r1.top + r1.height * 0.5;
+
+  const toast = document.createElement('div');
+  toast.className = 'shuffle-toast';
+  toast.textContent = '弃牌洗回牌库';
+  toast.style.left = x1 + 'px';
+  toast.style.top = r1.top + 'px';
+  document.body.appendChild(toast);
+  requestAnimationFrame(() => { toast.style.transform = 'translate(-50%, -185%)'; toast.style.opacity = '0.15'; });
+  setTimeout(() => toast.remove(), 420);
+
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => {
+      const cardBack = document.createElement('div');
+      cardBack.className = 'shuffle-back-flyer';
+      cardBack.style.left = x0 + 'px';
+      cardBack.style.top = y0 + 'px';
+      document.body.appendChild(cardBack);
+      playDealTickD3(3 - i);
+      animateChipBezier(cardBack, x0, y0, x1, y1, 38 + i * 7, 195, settleRunId).then(() => {
+        cardBack.remove();
+        if (i === 3) pulsePileBox('btnDrawPile', 'pile-shuffle');
+      });
+    }, i * 32);
+  }
+}
+
 function renderHandDock() {
   const tray = document.getElementById('handTray');
+  const anim = G.pendingHandAnim;
+  G.pendingHandAnim = null;
+
+  if (anim && anim.unpickedSnaps && anim.unpickedSnaps.length) spawnDiscardFlyers(anim.unpickedSnaps);
+  if (anim && anim.reshuffled) spawnReshuffleStream();
+
   if (G.phase !== 'prep') {
+    lastHandDomSig = 'non_prep';
     tray.innerHTML = '<div style="grid-column:1/-1;color:#94a3b8;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">当前不在抽牌放置阶段</div>';
     return;
   }
   if (!G.hand.length) {
+    lastHandDomSig = `empty_${G.maxPlays}`;
     tray.innerHTML = `<div style="grid-column:1/-1;color:#fde047;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center">本关 ${G.maxPlays} 次放置已完成！可按住场上建筑拖移微调，或点右上角「开始结算」。</div>`;
     return;
   }
+
+  const curSig = G.hand.map(c => c.uid).join(',');
+  if (!anim && curSig === lastHandDomSig && tray.querySelectorAll('.hand-card').length === G.hand.length) return;
+  lastHandDomSig = curSig;
+
   tray.innerHTML = G.hand.map(c => {
     const d = BLD_DEFS[c.defId];
     return `<div class="hand-card" data-uid="${c.uid}">
@@ -2783,10 +2960,43 @@ function renderHandDock() {
     </div>`;
   }).join('');
 
-  tray.querySelectorAll('.hand-card').forEach(el => {
+  const cards = [...tray.querySelectorAll('.hand-card')];
+  if (anim) {
+    const drawEl = document.getElementById('btnDrawPile');
+    const dr = drawEl ? drawEl.getBoundingClientRect() : null;
+    const baseDelay = anim.reshuffled ? 120 : 0;
+    if (anim.kind === 'undo') {
+      pulsePileBox('btnDrawPile'); pulsePileBox('btnDiscardPile');
+      cards.forEach((el, idx) => {
+        el.style.setProperty('--deal-delay', `${idx * 32}ms`);
+        el.classList.add('undo-pop');
+        el.addEventListener('animationend', () => el.classList.remove('undo-pop'), { once: true });
+      });
+    } else {
+      setTimeout(() => pulsePileBox('btnDrawPile'), baseDelay);
+      cards.forEach((el, idx) => {
+        if (dr && dr.width) {
+          const cr = el.getBoundingClientRect();
+          const dx = (dr.left + dr.width * 0.5) - (cr.left + cr.width * 0.5);
+          const dy = (dr.top + dr.height * 0.5) - (cr.top + cr.height * 0.5);
+          el.style.setProperty('--deal-dx', `${dx.toFixed(1)}px`);
+          el.style.setProperty('--deal-dy', `${dy.toFixed(1)}px`);
+        }
+        el.style.setProperty('--deal-rot', `${-10 + idx * 3}deg`);
+        const dMs = baseDelay + idx * 48;
+        el.style.setProperty('--deal-delay', `${dMs}ms`);
+        el.classList.add('dealing-in');
+        setTimeout(() => playDealTickD3(idx), dMs);
+        el.addEventListener('animationend', () => el.classList.remove('dealing-in'), { once: true });
+      });
+    }
+  }
+
+  cards.forEach(el => {
     el.addEventListener('pointerdown', ev => {
       if (ev.button !== 0 || G.phase !== 'prep') return;
       ev.preventDefault();
+      el.classList.remove('dealing-in', 'undo-pop');
       const card = G.hand.find(x => x.uid === Number(el.dataset.uid));
       if (card) startHandCardDrag(card, ev.clientX, ev.clientY, el);
     });
