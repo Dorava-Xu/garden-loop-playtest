@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.18 · 铺地皮清场无遮挡版)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.19 · 果园铺地升级视听打击感强化版)</title>
 <style>
 :root {
   color-scheme: light;
@@ -259,6 +259,22 @@ html, body {
   box-shadow: 0 4px 0 #991b1b, 0 0 18px rgba(254,95,85,0.8);
   animation: balTiltPop 0.30s cubic-bezier(.2,1.35,.4,1) forwards;
 }
+.fly-chip.land-up-pop {
+  z-index: 9992;
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI Black", sans-serif;
+  font-size: 14.5px; background: linear-gradient(135deg, #b45309, #f59e0b);
+  color: #fffbeb; border: 2px solid #fef08a; border-radius: 8px;
+  box-shadow: 0 4px 0 #78350f, 0 6px 14px rgba(0,0,0,0.42);
+  animation: balTiltPop 0.28s cubic-bezier(.2,1.32,.4,1) forwards;
+}
+.fly-chip.land-new-pop {
+  z-index: 9991;
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+  font-size: 12.5px; background: rgba(6, 95, 70, 0.94);
+  color: #a7f3d0; border: 1.5px solid #34d399; border-radius: 7px;
+  box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+  animation: balTiltPop 0.24s cubic-bezier(.2,1.2,.4,1) forwards;
+}
 
 .pile-drawer {
   display: none; margin-top: 8px; padding: 9px 10px; border-radius: 11px;
@@ -506,7 +522,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.18</span>
+      <span class="badge-ver">v0.19</span>
     </div>
   </div>
 
@@ -1869,10 +1885,10 @@ function formatStageTraceLine() {
 function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const dName = DIFF_PRESETS[G.cfg.presetId] ? DIFF_PRESETS[G.cfg.presetId].name : '自定义';
   const who = (testerName || '').trim() ? `${testerName.trim()}（第${G.runCount || 1}局）` : `匿名测试（第${G.runCount || 1}局）`;
-  const statusMap = { pick_starter: '开局选底盘', prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
+  const statusMap = { pick_starter: '开局选底盘', prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关选地皮', place_land: '铺果园地皮中', anim_land: '地皮合成演出中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.18)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.19)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -2138,23 +2154,13 @@ function makeRecessedWaterBasin(w, d, rimH, bankThick, shoreMat, withRocks, isGh
   return g;
 }
 
-// 3A Seamless Connected Water Grid (merges all water buildings + water lands + live Orchard multi-color hover preview!)
+// 3A Seamless Connected Water Grid (keeps real ground intact during place_land hover so click triggers true 3D evolution!)
 function computeLiveWaterGrid3D() {
   const effLand = Array.from({ length: GRID_N }, (_, r) => G.land[r].slice());
   const effLv = Array.from({ length: GRID_N }, (_, r) => Array.from({ length: GRID_N }, (__, c) => getLandLevel(r, c)));
-  if (G.phase === 'place_land' && G.selPatch && G.hoverRC) {
-    const pChk = canPlacePatch(G.selPatch.cells, G.hoverRC[0], G.hoverRC[1], G.rot);
-    if (pChk.ok) {
-      for (const [pr, pc] of (pChk.pushedCells || [])) { effLand[pr][pc] = 'plain'; effLv[pr][pc] = 1; }
-      for (const [pr, pc, nLv, cLid] of (pChk.upgrades || [])) {
-        effLand[pr][pc] = cLid || G.selPatch.landId;
-        effLv[pr][pc] = nLv || 1;
-      }
-    }
-  }
 
   const occ = Array.from({ length: GRID_N }, () => Array(GRID_N).fill(null));
-  const hideBlds = G.phase === 'pick_land' || G.phase === 'place_land';
+  const hideBlds = G.phase === 'pick_land' || G.phase === 'place_land' || G.phase === 'anim_land';
   if (!hideBlds) {
     for (const b of G.placed) {
       if (G.drag && G.drag.mode === 'board' && G.drag.uid === b.uid) continue;
@@ -2889,8 +2895,7 @@ function rebuildLandAndWaterLayer3D() {
 
 function refreshHover3D() {
   const dragWater = G.phase === 'prep' && G.drag && WATER_BLD_SET.has(G.drag.defId);
-  const hoverLand = G.phase === 'place_land' && G.selPatch;
-  if (dragWater || hoverLand) rebuildLandAndWaterLayer3D();
+  if (dragWater) rebuildLandAndWaterLayer3D();
   rebuildGhost3D();
 }
 
@@ -2899,7 +2904,7 @@ function rebuildBoard3D() {
   D3.bldMeshes.clear(); D3.chargeOrbs.clear(); D3.wheels = []; D3.swimmers = [];
   rebuildLandAndWaterLayer3D();
 
-  const hideBlds = G.phase === 'pick_land' || G.phase === 'place_land';
+  const hideBlds = G.phase === 'pick_land' || G.phase === 'place_land' || G.phase === 'anim_land';
   if (!hideBlds) {
     for (const b of G.placed) {
       if (G.drag && G.drag.mode === 'board' && G.drag.uid === b.uid) continue;
@@ -2963,6 +2968,15 @@ function syncChargeOrbs3D(chargeMap) {
   }
 }
 
+function makeHoverPatchSlab3D(cLid, isOk) {
+  const col = !isOk ? 0xef4444 : (cLid === 'water' ? 0x38bdf8 : (cLid === 'plant' ? 0x22c55e : 0xea580c));
+  const mat = new THREE.MeshStandardMaterial({
+    color: linCol(col), emissive: linCol(col), emissiveIntensity: 0.35,
+    roughness: 0.35, transparent: true, opacity: isOk ? 0.68 : 0.46
+  });
+  return new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.08, 0.84), mat);
+}
+
 function rebuildGhost3D() {
   D3.ghostGroup.clear();
   if (G.phase === 'prep' && G.landEditMode) {
@@ -2996,26 +3010,25 @@ function rebuildGhost3D() {
       if (r < 0 || r >= GRID_N || c < 0 || c >= GRID_N) continue;
       const [x, z] = rcToXZ(r, c);
       const cLid = (G.selPatch.cellLands && G.selPatch.cellLands[i]) || G.selPatch.landId;
+      const slab = makeHoverPatchSlab3D(cLid, chk.ok);
+      slab.position.set(x, 0.25, z);
+      D3.ghostGroup.add(slab);
       if (chk.ok) {
         const up = chk.upgrades && chk.upgrades[i];
         const op = up ? up[4] : 'new';
         const eMat = op === 'mutate' ? D3.mats.edgeMutate : (op === 'upgrade' ? D3.mats.edgeUpgrade : (op === 'reset' ? D3.mats.edgeWarn : D3.mats.edgeOk));
-        const wy = (up && isLandMult2(cLid, up[2])) ? 0.26 : 0.16;
         const wire = new THREE.LineSegments(D3.geoms.tileEdge, eMat);
-        wire.position.set(x, wy, z);
+        wire.position.set(x, 0.25, z);
         D3.ghostGroup.add(wire);
         if (op === 'mutate' || op === 'upgrade') {
           const tf = makeTargetFrame3D(op === 'mutate');
-          tf.position.set(x, wy + 0.03, z);
+          tf.position.set(x, 0.30, z);
           D3.ghostGroup.add(tf);
         }
       } else {
-        const grp = new THREE.Group();
-        grp.position.set(x, 0.18, z);
-        grp.add(buildLandTile3D(cLid, false, false, 1));
         const wire = new THREE.LineSegments(D3.geoms.tileEdge, D3.mats.edgeBad);
-        wire.position.y = 0.05; grp.add(wire);
-        D3.ghostGroup.add(grp);
+        wire.position.set(x, 0.25, z);
+        D3.ghostGroup.add(wire);
       }
     }
     if (chk.ok && chk.pushedCells && chk.pushedCells.length) {
@@ -3099,6 +3112,72 @@ function flashUnit3D(uid, colHex, isBig) {
   ring.rotation.x = -Math.PI / 2; ring.position.set(tx, 0.24, tz);
   D3.vfxGroup.add(ring);
   D3.rings.push({ mesh: ring, t: 0, dur: 0.38, maxS: isBig ? 2.9 : 1.7 });
+}
+
+function burstLandUpgrade3D(r, c, op, lid, stepIdx) {
+  const [tx, tz] = rcToXZ(r, c);
+  const holder = D3.landMeshes.get(`${r},${c}`);
+  const isMut = op === 'mutate', isUp = op === 'upgrade';
+  const elemCol = lid === 'water' ? 0x38bdf8 : (lid === 'plant' ? 0x4ade80 : 0xfb923c);
+  const mainCol = isMut ? (isLandEcho(lid, 3) ? 0xd8b4fe : 0xfe5f55) : (isUp ? 0xfacc15 : (op === 'reset' ? 0xfb923c : 0x4ade80));
+
+  if (holder) D3.bounces.push({ mesh: holder, t: 0, dur: isMut ? 0.44 : (isUp ? 0.34 : 0.22), amp: isMut ? 0.46 : (isUp ? 0.30 : 0.14) });
+  const ring = new THREE.Mesh(D3.geoms.ring, new THREE.MeshBasicMaterial({ color: linCol(mainCol), transparent: true, opacity: 0.96, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(tx, 0.22, tz);
+  D3.vfxGroup.add(ring);
+  D3.rings.push({ mesh: ring, t: 0, dur: isMut ? 0.48 : 0.36, maxS: isMut ? 2.6 : (isUp ? 2.0 : 1.35) });
+
+  if (isMut) {
+    const pil = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.26, 0.38, 1.35, 14, 1, true),
+      new THREE.MeshBasicMaterial({ color: linCol(mainCol), transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    pil.position.set(tx, 0.68, tz);
+    D3.vfxGroup.add(pil);
+    D3.parts.push({ mesh: pil, vx: 0, vy: 1.5, vz: 0, grav: 0, spin: 3.5, t: 0, dur: 0.46, isPillar: true });
+    if (D3.cam) D3.cam.shake = Math.max(D3.cam.shake || 0, 0.11);
+  }
+
+  const pCount = isMut ? 18 : (isUp ? 11 : 5);
+  for (let k = 0; k < pCount; k++) {
+    const ang = (k / pCount) * Math.PI * 2 + (k % 2) * 0.3;
+    const spd = (isMut ? 1.5 : (isUp ? 1.15 : 0.7)) + (k % 3) * 0.28;
+    const pCol = (k % 2 === 0) ? mainCol : (isMut || isUp ? 0xfde047 : elemCol);
+    const pm = new THREE.Mesh(D3.geoms.part, new THREE.MeshBasicMaterial({ color: linCol(pCol), transparent: true, opacity: 1 }));
+    pm.position.set(tx, 0.22, tz);
+    if (isMut) pm.scale.setScalar(1.25);
+    D3.vfxGroup.add(pm);
+    D3.parts.push({
+      mesh: pm,
+      vx: Math.cos(ang) * spd,
+      vy: (isMut ? 3.2 : (isUp ? 2.4 : 1.5)) + (k % 4) * 0.32,
+      vz: Math.sin(ang) * spd,
+      grav: 7.4, spin: 6.0, t: 0, dur: isMut ? 0.56 : 0.42
+    });
+  }
+  playLandUpgradeSfxD3(op, stepIdx || 0);
+}
+
+function playLandUpgradeSfxD3(op, stepIdx) {
+  if (!D3.sfxOn) return;
+  try {
+    if (!D3.audioCtx) D3.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (D3.audioCtx.state === 'suspended') D3.audioCtx.resume();
+    const ctx = D3.audioCtx, t0 = ctx.currentTime;
+    const base = 330 + (stepIdx % 4) * 36;
+    const notes = op === 'mutate' ? [base, base * 1.25, base * 1.5, base * 2.0] : (op === 'upgrade' ? [base, base * 1.34] : [base * 0.85]);
+    notes.forEach((f, idx) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      osc.type = op === 'mutate' ? 'triangle' : 'sine';
+      const st = t0 + idx * 0.045;
+      osc.frequency.setValueAtTime(f, st);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.08, st + 0.14);
+      g.gain.setValueAtTime(op === 'mutate' ? 0.11 : (op === 'upgrade' ? 0.09 : 0.055), st);
+      g.gain.exponentialRampToValueAtTime(0.001, st + (op === 'mutate' ? 0.24 : 0.15));
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(st); osc.stop(st + 0.26);
+    });
+  } catch (e) {}
 }
 
 function flashCell3D(r, c, colHex) {
@@ -3282,10 +3361,33 @@ function animateD3(now) {
   const d = D3.cam.dist;
   const cam = getCamD3();
   cam.position.set(Math.sin(D3.cam.yaw)*Math.cos(D3.cam.pitch)*d, Math.sin(D3.cam.pitch)*d, Math.cos(D3.cam.yaw)*Math.cos(D3.cam.pitch)*d);
-  cam.lookAt(0, 0.22, 0);
+  if (D3.cam.shake > 0) {
+    const sh = D3.cam.shake;
+    D3.cam.shake = Math.max(0, sh - dt * 0.36);
+    cam.lookAt(Math.sin(D3.clockT * 64) * sh, 0.22 + Math.cos(D3.clockT * 53) * sh * 0.7, Math.sin(D3.clockT * 47) * sh);
+  } else {
+    cam.lookAt(0, 0.22, 0);
+  }
 
   for (const w of D3.wheels) w.rotation.z -= dt * 2.2;
   for (const sw of D3.swimmers) sw.grp.rotation.y = D3.clockT * 0.82 + sw.phase;
+  for (let i = D3.parts.length - 1; i >= 0; i--) {
+    const pt = D3.parts[i]; pt.t += dt;
+    const p = Math.min(1, pt.t / pt.dur);
+    pt.vy -= pt.grav * dt;
+    pt.mesh.position.x += pt.vx * dt;
+    pt.mesh.position.y += pt.vy * dt;
+    pt.mesh.position.z += pt.vz * dt;
+    if (pt.isPillar) {
+      pt.mesh.scale.set(1 + p * 0.45, 1 + p * 0.6, 1 + p * 0.45);
+      pt.mesh.material.opacity = (1 - p) * 0.72;
+    } else {
+      pt.mesh.rotation.x += pt.spin * dt;
+      pt.mesh.rotation.y += pt.spin * dt;
+      pt.mesh.scale.setScalar(Math.max(0.05, 1 - p * 0.85));
+    }
+    if (p >= 1) { D3.vfxGroup.remove(pt.mesh); D3.parts.splice(i, 1); }
+  }
   for (let i = D3.bounces.length - 1; i >= 0; i--) {
     const b = D3.bounces[i]; b.t += dt;
     const p = Math.min(1, b.t / b.dur), s = 1 + Math.sin(p * Math.PI) * b.amp;
@@ -3491,27 +3593,73 @@ function finishLandTileDrag(clientX, clientY) {
   renderAll();
 }
 
-function handleLandPlacementClick(r, c) {
+function spawnLandUpgradeBadge(r, c, op, lid, idx) {
+  const pos = getCellScreenAnchor(r, c);
+  const chip = document.createElement('div');
+  const tilt = (idx % 2 === 0 ? -5.5 : 5.5) + 'deg';
+  if (op === 'mutate') {
+    const isEcho = isLandEcho(lid, 3);
+    chip.className = 'fly-chip ' + (isEcho ? 'retrig-pop' : 'xmult-pop');
+    chip.textContent = isEcho ? '灵泉突变 · 2 次！' : '神格突变 · ×2！';
+  } else if (op === 'upgrade') {
+    chip.className = 'fly-chip land-up-pop';
+    chip.textContent = '升2级 +5！';
+  } else if (op === 'reset') {
+    chip.className = 'fly-chip land-new-pop';
+    chip.textContent = '改写 1级';
+  } else {
+    chip.className = 'fly-chip land-new-pop';
+    chip.textContent = '新地 +2';
+  }
+  chip.style.setProperty('--tilt', tilt);
+  chip.style.left = pos.x + 'px';
+  chip.style.top = (pos.y - 16) + 'px';
+  document.body.appendChild(chip);
+  setTimeout(() => {
+    chip.style.transition = 'top 0.28s ease-out, opacity 0.28s ease-out';
+    chip.style.top = (pos.y - 42) + 'px';
+    chip.style.opacity = '0';
+  }, 380);
+  setTimeout(() => chip.remove(), 680);
+}
+
+async function handleLandPlacementClick(r, c) {
   if (G.phase !== 'place_land' || !G.selPatch) return;
   const lids = G.selPatch.cellLands || G.selPatch.landId;
   const chk = canPlacePatch(G.selPatch.cells, r, c, G.rot, lids);
   if (!chk.ok) { updateConnBar(chk.reason); return; }
+
+  const animToken = settleRunId;
+  const pTitle = G.selPatch.title || LAND_DEFS[G.selPatch.landId].name;
+  const pShape = G.selPatch.shapeName;
   LAND_OVERLAY_API.apply(chk);
+
   const notes = [];
   if (chk.mutateCount > 0) notes.push(`突变×${chk.mutateCount}`);
   if (chk.matchCount > chk.mutateCount) notes.push(`叠升×${chk.matchCount - chk.mutateCount}`);
   if (chk.newCellsCount > 0) notes.push(`扩+${chk.newCellsCount}格`);
-  const pTitle = G.selPatch.title || LAND_DEFS[G.selPatch.landId].name;
-  G.pickLog.push(`地皮+${pTitle}(${G.selPatch.shapeName}${notes.length ? '·' + notes.join('/') : ''})`);
-  playToneD3(chk.mutateCount > 0 ? 9 : 7, true);
-  if (chk.mutateCount > 0 && typeof D3 !== 'undefined' && D3.cam) D3.cam.shake = 0.09;
-  const mutCells = (chk.upgrades || []).filter(u => u[4] === 'mutate');
+  G.pickLog.push(`地皮+${pTitle}(${pShape}${notes.length ? '·' + notes.join('/') : ''})`);
+
   G.selPatch = null;
+  G.hoverRC = null;
+  G.phase = 'anim_land';
+  renderAll();
+
+  const rankOp = op => (op === 'mutate' ? 3 : (op === 'upgrade' ? 2 : 1));
+  const ordered = [...(chk.upgrades || [])].sort((a, b) => rankOp(a[4]) - rankOp(b[4]));
+  for (let i = 0; i < ordered.length; i++) {
+    if (animToken !== settleRunId || G.phase !== 'anim_land') return;
+    const [ur, uc, , ulid, op] = ordered[i];
+    burstLandUpgrade3D(ur, uc, op, ulid, i);
+    spawnLandUpgradeBadge(ur, uc, op, ulid, i);
+    if (i < ordered.length - 1) await sleepMs(75);
+  }
+
+  const holdMs = chk.mutateCount > 0 ? 580 : (chk.matchCount > 0 ? 480 : 300);
+  await sleepMs(holdMs);
+  if (animToken !== settleRunId || G.phase !== 'anim_land') return;
   startStage(G.stage + 1);
   renderAll();
-  for (const [mr, mc, , mlid] of mutCells) {
-    flashCell3D(mr, mc, isLandEcho(mlid, 3) ? 0xc084fc : 0xfe5f55);
-  }
 }
 
 // 5A: Three-Beat Settlement Animation (Beat 1: Unit flashes basePts -> Beat 2: Neighbor bonus chips fly in -> Beat 3: Arc into top Total Score)
@@ -3841,6 +3989,7 @@ function renderHUD() {
   else if (G.phase === 'pick_bld') banner.textContent = '过关第1步：选 1 张新建筑加入永久牌库（或跳过精简牌库）';
   else if (G.phase === 'pick_land') banner.textContent = '过关第2步：选 1 块果园拼图地皮（同色叠盖升 2 级 +5 → 满 3 级突变为 ×2 或 2 次！）';
   else if (G.phase === 'place_land') banner.textContent = '果园叠地：金框=同色升级，紫框=满3级突变神格，绿框=外扩新地（R/右键旋转对色）';
+  else if (G.phase === 'anim_land') banner.textContent = '地皮叠层合成生效中...';
   else if (G.phase === 'failed') banner.textContent = '未达标：可在窗口内选「调整当前布局重算」或重开本关';
   else if (G.phase === 'won') banner.textContent = '通关 8 关胜利！可继续无尽叠地';
 
