@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.17 · 果园拼图叠层与3级突变版)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.18 · 铺地皮清场无遮挡版)</title>
 <style>
 :root {
   color-scheme: light;
@@ -506,7 +506,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.17</span>
+      <span class="badge-ver">v0.18</span>
     </div>
   </div>
 
@@ -1102,6 +1102,19 @@ function drawNextThree() {
     G.hand.push(G.drawPile.pop());
   }
   return { reshuffled };
+}
+
+function clearBoardForLandPhase() {
+  G.placed = [];
+  G.hand = [];
+  G.drawPile = shuffleArr(G.deck);
+  G.discardPile = [];
+  G.history = [];
+  G.drag = null;
+  G.hoverRC = null;
+  G.liveCharges = {};
+  G.liveEvents = [];
+  refreshPreview();
 }
 
 function startStage(st) {
@@ -1859,7 +1872,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { pick_starter: '开局选底盘', prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.17)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.18)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -2141,10 +2154,13 @@ function computeLiveWaterGrid3D() {
   }
 
   const occ = Array.from({ length: GRID_N }, () => Array(GRID_N).fill(null));
-  for (const b of G.placed) {
-    if (G.drag && G.drag.mode === 'board' && G.drag.uid === b.uid) continue;
-    for (const [r, c] of getBldWorldCells(b.defId, b.r, b.c, b.rot)) {
-      if (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) occ[r][c] = { defId: b.defId, isGhost: false };
+  const hideBlds = G.phase === 'pick_land' || G.phase === 'place_land';
+  if (!hideBlds) {
+    for (const b of G.placed) {
+      if (G.drag && G.drag.mode === 'board' && G.drag.uid === b.uid) continue;
+      for (const [r, c] of getBldWorldCells(b.defId, b.r, b.c, b.rot)) {
+        if (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) occ[r][c] = { defId: b.defId, isGhost: false };
+      }
     }
   }
   if (G.phase === 'prep' && G.drag && G.hoverRC) {
@@ -2883,18 +2899,21 @@ function rebuildBoard3D() {
   D3.bldMeshes.clear(); D3.chargeOrbs.clear(); D3.wheels = []; D3.swimmers = [];
   rebuildLandAndWaterLayer3D();
 
-  for (const b of G.placed) {
-    if (G.drag && G.drag.mode === 'board' && G.drag.uid === b.uid) continue;
-    const [x, z] = rcToXZ(b.r, b.c);
-    const flags = {
-      bloom: b.defId === 'sapling' && hasTagNearBld(b, 'water'),
-      lit: b.defId === 'house' && (hasTagNearBld(b, 'water') || hasTagNearBld(b, 'plant')),
-      standaloneBasin: false
-    };
-    const grp = buildBldMesh3D(b.defId, b.rot, b.uid, false, flags);
-    grp.position.set(x, bldOnHighLand(b) ? 0.12 : 0, z);
-    D3.bldGroup.add(grp);
-    D3.bldMeshes.set(b.uid, grp);
+  const hideBlds = G.phase === 'pick_land' || G.phase === 'place_land';
+  if (!hideBlds) {
+    for (const b of G.placed) {
+      if (G.drag && G.drag.mode === 'board' && G.drag.uid === b.uid) continue;
+      const [x, z] = rcToXZ(b.r, b.c);
+      const flags = {
+        bloom: b.defId === 'sapling' && hasTagNearBld(b, 'water'),
+        lit: b.defId === 'house' && (hasTagNearBld(b, 'water') || hasTagNearBld(b, 'plant')),
+        standaloneBasin: false
+      };
+      const grp = buildBldMesh3D(b.defId, b.rot, b.uid, false, flags);
+      grp.position.set(x, bldOnHighLand(b) ? 0.12 : 0, z);
+      D3.bldGroup.add(grp);
+      D3.bldMeshes.set(b.uid, grp);
+    }
   }
 
   // Golden target-cell frames for placed directional & L-cradle buildings
@@ -3707,6 +3726,7 @@ function finishSettlement() {
 function advanceAfterBuildDraft() {
   const expEv = Math.max(1, G.cfg.expandEvery);
   if (G.stage % expEv === 0) {
+    clearBoardForLandPhase();
     G.draftLands = rollLandDraft();
     if (G.draftLands.length) {
       G.phase = 'pick_land';
