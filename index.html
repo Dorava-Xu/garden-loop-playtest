@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>花园构筑 · 核心玩法试玩版 (v0.15 · 数值三色字体与全地皮辨识升级)</title>
+<title>花园构筑 · 核心玩法试玩版 (v0.16 · 无框顺滑连读数值与全地皮辨识版)</title>
 <style>
 :root {
   color-scheme: light;
@@ -59,17 +59,14 @@ html, body {
 .hand-card .kw-town,  .conn-chip .kw-town,  .choice-dock-bar .kw-town  { color: #fb923c; }
 .lib-chip.active .kw-water, .lib-chip.active .kw-plant, .lib-chip.active .kw-town { color: #ffffff; }
 
-/* Scheme B (Balatro-inspired 3-Dimension Numeric Typography: Score vs Multiplier vs Trigger Count) */
+/* Borderless Scheme A (ONLY X2 multiplier uses a solid red capsule; Score & Trigger counts are pure borderless colored typography!) */
 .num-pts {
-  display: inline-block;
   font-family: "Bahnschrift", "DIN Alternate", "Segoe UI Black", "Arial Black", monospace;
   font-style: normal; font-weight: 900; font-variant-numeric: tabular-nums;
-  color: #b45309; background: rgba(245, 158, 11, 0.16);
-  padding: 0 4px; border-radius: 4px; letter-spacing: 0.2px; line-height: 1.25;
+  color: #b45309; letter-spacing: 0.15px;
 }
 .hand-card .num-pts, .conn-chip .num-pts, .choice-dock-bar .num-pts, .discard-flyer .num-pts {
-  color: #fde047; background: rgba(250, 204, 21, 0.14);
-  font-size: 1.08em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.78);
+  color: #fde047; font-size: 1.08em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.78);
 }
 .num-mult {
   display: inline-block; background: #fe5f55; color: #ffffff;
@@ -79,16 +76,11 @@ html, body {
   box-shadow: 0 2px 0 #991b1b; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 .num-trig {
-  display: inline-block;
   font-family: "Trebuchet MS", "Segoe UI", "Microsoft YaHei UI", sans-serif;
-  font-weight: 900; font-size: 0.96em; line-height: 1.26;
-  color: #7e22ce; background: rgba(168, 85, 247, 0.12);
-  border: 1px dashed rgba(147, 51, 234, 0.55); border-radius: 4px;
-  padding: 0 5px; margin: 0 1px;
+  font-weight: 900; font-size: 1.04em; color: #7e22ce;
 }
 .hand-card .num-trig, .conn-chip .num-trig, .choice-dock-bar .num-trig, .discard-flyer .num-trig {
-  color: #e9d5ff; background: rgba(168, 85, 247, 0.25);
-  border-color: rgba(216, 180, 254, 0.75);
+  color: #d8b4fe; font-size: 1.06em; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.72);
 }
 
 .board-card {
@@ -514,7 +506,7 @@ html, body {
     <div class="top-right-tools">
       <div class="quick-diff-bar" id="topDiffBar" title="一键切换试玩难度"></div>
       <button class="btn-sm" id="btnDevMode" type="button">策划调参</button>
-      <span class="badge-ver">v0.15</span>
+      <span class="badge-ver">v0.16</span>
     </div>
   </div>
 
@@ -1725,7 +1717,7 @@ function buildPlaytestReportText(testerName, pickedChips, noteText) {
   const statusMap = { pick_starter: '开局选底盘', prep: '摆盘中', settling: '结算中', pick_bld: '刚过关选牌', pick_land: '刚过关扩地', place_land: '扩地粘边中', failed: '本关未达标', won: '8关通关胜利' };
   const deckInfo = formatDeckBrief();
   const lines = [
-    `【花园构筑 · 试玩战报与反馈 (v0.15)】`,
+    `【花园构筑 · 试玩战报与反馈 (v0.16)】`,
     `- 测试人：${who} ｜ 难度：${dName}`,
     `- 当前进度：第 ${G.stage} 关（${statusMap[G.phase] || G.phase}）｜ 历史最高：第 ${G.bestStage} 关（单关最高 ${G.bestScore} 分）`,
     `- 各关得分轨迹：${formatStageTraceLine()}`,
@@ -3139,7 +3131,7 @@ function renderTagPills(tags) {
   return `<span class="tags-row">${tags.map(t => `<span class="t-pill ${TAG_META[t].cls}">${TAG_META[t].label}</span>`).join('')}</span>`;
 }
 
-const RICH_CARD_RE = /(🌊水|水地|🌿植被|植被|🏘️?街区|街区|累计触发满\s*\d+\s*次|额外触发\s*\d+\s*次|额外触发(?=\s*[（(])|触发\s*\d+\s*次|第\s*\d+\s*次触发|旺铺第\s*\d+\s*次|满额触发|[×]\s*\d+(?:\.\d+)?|[+-]\d+)/gu;
+const RICH_CARD_RE = /(🌊水|水地|🌿植被|植被|🏘️?街区|街区|第\s*\d+\s*次|\d+\s*次|[×]\s*\d+(?:\.\d+)?|[+-]\d+)/gu;
 
 function colorizeTagText(str) {
   if (!str) return '';
@@ -3154,7 +3146,7 @@ function colorizeTagText(str) {
       if (/[\d已持有]/.test(prev) || next === '次' || next === '格') return m;
       return `<span class="num-mult">${m.replace(/\s+/g, '')}</span>`;
     }
-    if (m.includes('次') || m.includes('触发')) return `<span class="num-trig">${m}</span>`;
+    if (m.endsWith('次')) return `<span class="num-trig">${m}</span>`;
     if (m.startsWith('+') || m.startsWith('-')) return `<span class="num-pts">${m}</span>`;
     return m;
   });
@@ -3600,8 +3592,8 @@ function renderHUD() {
   document.getElementById('targetVal').textContent = target;
   document.getElementById('previewText').innerHTML =
     G.phase === 'prep'
-      ? `预计 <span class="num-trig">${G.simPreview.totalTriggers || 0} 次触发</span> · <span class="num-pts">${G.simPreview.totalScore} 分</span>`
-      : `已结算 <span class="num-trig">${G.liveEvents.length} 次触发</span>`;
+      ? `预计 <span class="num-trig">${G.simPreview.totalTriggers || 0} 次</span>触发 · <span class="num-pts">${G.simPreview.totalScore}</span> 分`
+      : `已结算 <span class="num-trig">${G.liveEvents.length} 次</span>触发`;
 
   const passTag = document.getElementById('passTag');
   if (shown >= target) {
@@ -3966,9 +3958,9 @@ function updateConnBar(errMsg) {
 function renderChainLog() {
   const box = document.getElementById('chainLog');
   const list = G.phase === 'prep' ? G.simPreview.events : G.liveEvents;
-  document.getElementById('comboHint').innerHTML = `<span class="num-trig">${list.length} 次触发</span> · 共 <span class="num-pts">${list.reduce((s, e) => s + e.pts, 0)} 分</span>`;
+  document.getElementById('comboHint').innerHTML = `<span class="num-trig">${list.length} 次</span>触发 · 共 <span class="num-pts">${list.reduce((s, e) => s + e.pts, 0)}</span> 分`;
   if (!list.length) {
-    box.innerHTML = '<div class="log-row"><span>拖放建筑即可预览总分，点「开始结算」观看逐格飞分</span><span class="num-pts">0 分</span></div>';
+    box.innerHTML = '<div class="log-row"><span>拖放建筑即可预览总分，点「开始结算」观看逐格飞分</span><span class="num-pts">0</span></div>';
     return;
   }
   box.innerHTML = list.map(e => {
