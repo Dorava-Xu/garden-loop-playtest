@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GardenAutoChess · 架构 A 果园多米诺 3D 完整试玩</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0f172a; }
+  #ghPagesGlobalNav::-webkit-scrollbar { display: none; }
+  .gh-shell { display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh; overflow: hidden; }
+  .gh-stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; background: linear-gradient(180deg, #cfece6 0%, #bde2dc 100%); }
+  #gameFrame { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+  .gh-loader {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; background: linear-gradient(180deg, #cfece6 0%, #bde2dc 100%); color: #274430;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-weight: 800; font-size: 14px; transition: opacity 0.28s ease; z-index: 5;
+  }
+  .gh-loader.done { opacity: 0; pointer-events: none; }
+  .gh-spin { width: 34px; height: 34px; border-radius: 50%; border: 4px solid rgba(39,68,48,0.18); border-top-color: #5aa846; animation: gsp 0.8s linear infinite; }
+  @keyframes gsp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="gh-shell">
+<div id="ghPagesGlobalNav" style="flex:0 0 auto;height:42px;background:#0f172a;color:#f8fafc;padding:0 12px;border-bottom:1.5px solid #334155;display:flex;flex-wrap:nowrap;gap:8px;align-items:center;justify-content:space-between;overflow-x:auto;scrollbar-width:none;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei UI',sans-serif;z-index:9999"><span style="font-size:12.5px;font-weight:900;color:#fde047;white-space:nowrap;flex-shrink:0">🌿 GardenAutoChess</span><div style="display:flex;flex-wrap:nowrap;gap:5px;align-items:center;flex-shrink:0"><a href="./gameplay.html" style="text-decoration:none;padding:4px 10px;border-radius:8px;border:1.5px solid #facc15;background:#fde047;color:#0f172a;font-size:12px;font-weight:900;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0">🏯 最新玩法 (架构A)</a><a href="./archetypes.html" style="text-decoration:none;padding:4px 10px;border-radius:8px;border:1.5px solid #475569;background:#1e293b;color:#f8fafc;font-size:12px;font-weight:900;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0">🧭 流派谱系与牌库</a><a href="./" style="text-decoration:none;padding:4px 10px;border-radius:8px;border:1.5px solid #475569;background:#1e293b;color:#f8fafc;font-size:12px;font-weight:900;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0">🎮 29卡旧版试玩</a><a href="./simulator.html" style="text-decoration:none;padding:4px 10px;border-radius:8px;border:1.5px solid #475569;background:#1e293b;color:#f8fafc;font-size:12px;font-weight:900;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0">📊 300局模拟曲线</a><a href="./v021.html" style="text-decoration:none;padding:4px 10px;border-radius:8px;border:1.5px solid #475569;background:#1e293b;color:#f8fafc;font-size:12px;font-weight:900;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;flex-shrink:0">🕰️ v0.21归档</a><button id="btnFsGame" type="button" onclick="toggleGameFs()" style="cursor:pointer;padding:4px 9px;border-radius:8px;border:1.5px solid #64748b;background:#334155;color:#f8fafc;font-size:11.5px;font-weight:800;white-space:nowrap;flex-shrink:0">⛶ 全屏</button><a href="./gameplay_app.html" target="_blank" rel="noopener" style="text-decoration:none;padding:4px 9px;border-radius:8px;border:1.5px solid #64748b;background:#1e293b;color:#cbd5e1;font-size:11.5px;font-weight:800;white-space:nowrap;flex-shrink:0">↗ 新窗</a></div></div>
+
+  <div class="gh-stage">
+    <div class="gh-loader" id="ghLoader"><div class="gh-spin"></div><div>正在载入《花园构筑 · 架构 A》3D 建筑与宋瓷实机界面…</div></div>
+    <iframe id="gameFrame" src="./gameplay_app.html" title="《花园构筑 · 架构 A V16》完整 3D 试玩" allow="autoplay; fullscreen; clipboard-write" allowfullscreen></iframe>
+  </div>
+</div>
+<script>
+const fr = document.getElementById('gameFrame');
+const ld = document.getElementById('ghLoader');
+fr.addEventListener('load', () => {
+  ld.classList.add('done');
+  try { fr.contentWindow.focus(); } catch (_) {}
+});
+function toggleGameFs() {
+  const el = document.querySelector('.gh-stage');
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); }
+  else if (el && el.requestFullscreen) { el.requestFullscreen().catch(() => {}); }
+}
+</script>
+</body>
+</html>
